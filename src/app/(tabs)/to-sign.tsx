@@ -1,191 +1,72 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { FileSignature, Clock, Mail } from 'lucide-react-native';
+import { Pressable, Text, View } from 'react-native';
+import { FileCheck, FileText, Info, PenLine, RefreshCw } from 'lucide-react-native';
 
-const MOCK_DOCUMENTS = [
-  {
-    id: '1',
-    contractName: 'Hợp đồng cung cấp dịch vụ',
-    sender: 'Công ty Cổ phần XYZ',
-    expiresAt: '10/10/2026',
-    status: 'pending',
-  },
-  {
-    id: '2',
-    contractName: 'Hợp đồng hợp tác kinh doanh',
-    sender: 'Tập đoàn ABC',
-    expiresAt: '15/10/2026',
-    status: 'pending',
-  },
-];
+import { MainHeader } from '@/components/contracthub/headers';
+import { Screen } from '@/components/contracthub/ui';
+
+const metrics = [
+  { label: 'Tổng', unit: 'lượt ký', icon: FileText },
+  { label: 'Chờ ký', unit: 'đang chờ', icon: PenLine },
+  { label: 'Đã ký', unit: 'hoàn tất', icon: FileCheck },
+] as const;
 
 export default function ToSignScreen() {
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Cần ký</Text>
-        <TouchableOpacity
-          style={styles.inviteButton}
-          onPress={() => router.push('/signing/enter-code')}
-        >
-          <Mail size={18} color="#3B82F6" />
-          <Text style={styles.inviteButtonText}>Nhập mã mời</Text>
-        </TouchableOpacity>
+    <Screen header={<MainHeader variant="to-sign" />} contentClassName="px-4 pt-4 pb-6 gap-4">
+      <View>
+        <Text className="text-xl font-bold tracking-tight text-slate-900">Tài liệu cần ký</Text>
+        <Text className="mt-1 text-xs leading-relaxed text-slate-500">
+          Xem các lượt ký được giao cho bạn và ưu tiên xử lý những tài liệu đang chờ xác nhận.
+        </Text>
       </View>
 
-      <ScrollView style={styles.content}>
-        <Text style={styles.resultCount}>{MOCK_DOCUMENTS.length} tài liệu cần ký</Text>
+      <View className="flex-row items-start gap-2.5 rounded-xl border border-[#d2e5f8] bg-[#edf5fd] p-3.5">
+        <View className="mt-0.5">
+          <Info size={16} color="#1976d2" />
+        </View>
+        <View className="flex-1 gap-1">
+          <Text className="text-xs font-semibold leading-tight text-slate-900">Thông tin hiển thị</Text>
+          <Text className="text-[11.5px] leading-snug text-slate-600">
+            Mỗi lượt ký hiển thị mã, tên, phiên bản và hash của tài liệu đã được đóng băng. Hãy đối chiếu các thông tin
+            này trước khi ký.
+          </Text>
+        </View>
+      </View>
 
-        {MOCK_DOCUMENTS.length === 0 ? (
-          <View style={styles.emptyState}>
-            <FileSignature size={64} color="#D1D5DB" />
-            <Text style={styles.emptyTitle}>Không có tài liệu cần ký</Text>
-            <Text style={styles.emptyDescription}>
-              Các tài liệu chờ chữ ký của bạn sẽ xuất hiện ở đây
-            </Text>
+      <View className="flex-row gap-2">
+        {metrics.map(({ label, unit, icon: Icon }) => (
+          <View
+            key={label}
+            className="min-h-[92px] flex-1 justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm">
+            <View className="flex-row items-start justify-between">
+              <Text numberOfLines={1} className="text-[11px] font-medium text-slate-600">
+                {label}
+              </Text>
+              <View className="h-6 w-6 items-center justify-center rounded-full bg-blue-50">
+                <Icon size={14} color="#2563eb" />
+              </View>
+            </View>
+            <View>
+              <Text className="text-xl font-bold leading-none text-slate-900">0</Text>
+              <Text className="text-[9.5px] font-medium text-slate-400">{unit}</Text>
+            </View>
           </View>
-        ) : (
-          MOCK_DOCUMENTS.map((doc) => (
-            <TouchableOpacity
-              key={doc.id}
-              style={styles.documentCard}
-              onPress={() => router.push(`/signing/sign-document?id=${doc.id}` as any)}
-            >
-              <View style={styles.documentIcon}>
-                <FileSignature size={24} color="#F59E0B" />
-              </View>
-              <View style={styles.documentInfo}>
-                <Text style={styles.documentName}>{doc.contractName}</Text>
-                <View style={styles.metaRow}>
-                  <Mail size={14} color="#6B7280" />
-                  <Text style={styles.metaText}>Từ: {doc.sender}</Text>
-                </View>
-                <View style={styles.metaRow}>
-                  <Clock size={14} color="#6B7280" />
-                  <Text style={styles.metaText}>Hết hạn: {doc.expiresAt}</Text>
-                </View>
-              </View>
-              <View style={styles.statusBadge}>
-                <Text style={styles.statusText}>Chờ ký</Text>
-              </View>
-            </TouchableOpacity>
-          ))
-        )}
-      </ScrollView>
-    </SafeAreaView>
+        ))}
+      </View>
+
+      <View className="min-h-[260px] items-center justify-center rounded-2xl border border-slate-200/90 bg-white p-8 shadow-sm">
+        <View className="mb-4 h-14 w-14 items-center justify-center rounded-full border border-blue-100 bg-blue-50/80 shadow-sm">
+          <FileCheck size={28} color="#2563eb" />
+        </View>
+        <Text className="text-base font-semibold tracking-tight text-slate-800">Không có tài liệu cần ký</Text>
+        <Text className="mt-1.5 max-w-[240px] text-center text-xs leading-relaxed text-slate-500">
+          Hiện chưa có lượt ký nào được giao cho tài khoản của bạn.
+        </Text>
+        <Pressable className="mt-5 flex-row items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 active:bg-slate-100">
+          <RefreshCw size={14} color="#94a3b8" />
+          <Text className="text-xs font-medium text-slate-600">Làm mới danh sách</Text>
+        </Pressable>
+      </View>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F9FAFB',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  inviteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    gap: 4,
-  },
-  inviteButtonText: {
-    color: '#3B82F6',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 16,
-  },
-  resultCount: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginVertical: 16,
-  },
-  documentCard: {
-    flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    alignItems: 'flex-start',
-  },
-  documentIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#FEF3C7',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  documentInfo: {
-    flex: 1,
-    gap: 6,
-  },
-  documentName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  metaText: {
-    fontSize: 13,
-    color: '#6B7280',
-  },
-  statusBadge: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#F59E0B',
-  },
-  emptyState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 64,
-    paddingHorizontal: 32,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyDescription: {
-    fontSize: 14,
-    color: '#6B7280',
-    textAlign: 'center',
-  },
-});

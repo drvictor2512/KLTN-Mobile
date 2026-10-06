@@ -1,263 +1,164 @@
-import React from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  SafeAreaView,
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import { FileText, Users, Clock, Plus } from 'lucide-react-native';
+import { Pressable, Text, View } from 'react-native';
+import { ArrowRight, Building2, ChevronRight, FileText, PenLine, Plus, ShieldCheck, UserPlus } from 'lucide-react-native';
+
+import { MainHeader } from '@/components/contracthub/headers';
+import { IconTile, Screen } from '@/components/contracthub/ui';
+import { navigate } from '@/lib/navigate';
+
+const cardClass = 'rounded-2xl border border-slate-200/80 bg-white shadow-sm';
 
 export default function DashboardScreen() {
-  const router = useRouter();
-
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>Xin chào,</Text>
-            <Text style={styles.userName}>Trần Thắng</Text>
+    <Screen header={<MainHeader variant="dashboard" />} contentClassName="px-4 pt-4 pb-6 gap-4">
+      <View className="pt-1">
+        <Text className="text-[10.5px] font-bold uppercase tracking-wider text-brand">KHÔNG GIAN LÀM VIỆC</Text>
+        <Text className="mt-1 text-xl font-bold text-slate-900">Xin chào, Trần Thắng</Text>
+        <Text className="mt-1 text-xs leading-relaxed text-slate-500">
+          Theo dõi công việc đang diễn ra và bắt đầu nhanh các thao tác thường dùng.
+        </Text>
+      </View>
+
+      <View className="overflow-hidden rounded-2xl bg-[#1051cd] p-5 shadow-lg shadow-blue-600/20">
+        <View className="absolute -bottom-8 -right-8 h-36 w-36 rounded-full bg-blue-400/20" />
+        <View className="mb-3 flex-row items-center gap-1.5 self-start rounded-full border border-white/20 bg-white/15 px-2.5 py-1">
+          <ShieldCheck size={14} color="#fff" />
+          <Text className="text-[11px] font-medium text-blue-50">Không gian được bảo vệ</Text>
+        </View>
+        <Text className="text-base font-bold leading-snug tracking-tight text-white">
+          Bắt đầu từ hợp đồng quan trọng nhất
+        </Text>
+        <Text className="mt-1.5 text-[12px] leading-relaxed text-blue-100/90">
+          Tạo bản nháp, thêm tài liệu và chuẩn bị người ký trong một quy trình rõ ràng.
+        </Text>
+        <View className="mt-4 pt-1">
+          <Pressable
+            onPress={() => navigate('/contracts/create')}
+            className="flex-row items-center justify-center gap-1.5 self-start rounded-full bg-white px-4 py-2.5 shadow-sm active:opacity-80">
+            <Text className="text-xs font-semibold text-brand">Tạo hợp đồng mới</Text>
+            <ArrowRight size={14} color="#0052cc" />
+          </Pressable>
+        </View>
+      </View>
+
+      <View className="gap-3">
+        <View className={`${cardClass} p-4`}>
+          <View className="flex-row items-start justify-between">
+            <View>
+              <Text className="text-xs font-medium text-slate-600">Hợp đồng do bạn tạo</Text>
+              <Text className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">0</Text>
+            </View>
+            <IconTile icon={FileText} />
           </View>
-          <View style={styles.headerRight}>
-            <Text style={styles.time}>9:41</Text>
-            <Text style={styles.brand}>ContractHub</Text>
+          <Text className="mt-2 text-[11px] text-slate-500">Tổng số hợp đồng thuộc tài khoản hiện tại.</Text>
+          <View className="mt-3 border-t border-slate-100 pt-3">
+            <Pressable onPress={() => navigate('/contracts')}>
+              <Text className="text-xs font-semibold text-brand">Mở danh sách</Text>
+            </Pressable>
           </View>
         </View>
 
-        {/* Notice */}
-        <View style={styles.notice}>
-          <Text style={styles.noticeText}>
-            🔒 Không gian làm việc được bảo vệ
+        <View className="flex-row gap-3">
+          <View className={`${cardClass} flex-1 justify-between p-3.5`}>
+            <View>
+              <View className="flex-row items-start justify-between">
+                <Text className="text-xs font-medium text-slate-600">Đối tác</Text>
+                <IconTile icon={Building2} tone="sky" size="sm" />
+              </View>
+              <Text className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">0</Text>
+              <Text numberOfLines={2} className="mt-1 text-[10px] text-slate-400">
+                Các bên liên quan đã lưu trong danh bạ.
+              </Text>
+            </View>
+            <View className="mt-3 border-t border-slate-100 pt-2">
+              <Pressable onPress={() => navigate('/partners')}>
+                <Text className="text-[11px] font-semibold text-brand">Xem danh bạ</Text>
+              </Pressable>
+            </View>
+          </View>
+          <View className={`${cardClass} flex-1 justify-between p-3.5`}>
+            <View>
+              <View className="flex-row items-start justify-between">
+                <Text className="text-xs font-medium text-slate-600">Đang chờ ký</Text>
+                <IconTile icon={PenLine} tone="amber" size="sm" />
+              </View>
+              <Text className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">0</Text>
+              <Text numberOfLines={2} className="mt-1 text-[10px] text-slate-400">
+                Lượt ký đang chờ tài khoản xử lý.
+              </Text>
+            </View>
+            <View className="mt-3 border-t border-slate-100 pt-2">
+              <Pressable onPress={() => navigate('/to-sign')}>
+                <Text className="text-[11px] font-semibold text-brand">Xem việc cần làm</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      <View className={`${cardClass} p-4`}>
+        <View className="flex-row items-center justify-between pb-3">
+          <View className="flex-1 pr-2">
+            <Text className="text-xs font-bold text-slate-900">Hợp đồng gần đây</Text>
+            <Text className="mt-0.5 text-[10.5px] text-slate-400">Tối đa 5 hợp đồng được tạo gần nhất</Text>
+          </View>
+          <Pressable
+            onPress={() => navigate('/contracts')}
+            className="flex-row items-center gap-1 rounded-md bg-slate-100 px-2 py-1 active:bg-slate-200">
+            <Text className="text-[11px] font-medium text-slate-600">Xem tất cả</Text>
+            <ChevronRight size={12} color="#94a3b8" />
+          </Pressable>
+        </View>
+        <View className="items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-5">
+          <View className="mb-2.5 h-10 w-10 items-center justify-center rounded-full bg-blue-50">
+            <FileText size={20} color="#1b6bf2" />
+          </View>
+          <Text className="text-xs font-bold text-slate-800">Chưa có hợp đồng</Text>
+          <Text className="mt-1 max-w-[220px] text-center text-[11px] text-slate-400">
+            Tạo bản nháp đầu tiên để bắt đầu quy trình tài liệu.
+          </Text>
+          <Pressable
+            onPress={() => navigate('/contracts/create')}
+            className="mt-3.5 flex-row items-center gap-1 rounded-lg bg-brand px-4 py-2 shadow-sm active:opacity-80">
+            <Plus size={14} color="#fff" />
+            <Text className="text-xs font-medium text-white">Tạo hợp đồng</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View className={`${cardClass} gap-3 p-4`}>
+        <View>
+          <Text className="text-xs font-bold text-slate-900">Thao tác nhanh</Text>
+          <Text className="mt-0.5 text-[10.5px] text-slate-400">
+            Bắt đầu công việc thường dùng mà không cần tìm trong menu.
           </Text>
         </View>
-
-        {/* Create Contract CTA */}
-        <TouchableOpacity
-          style={styles.createButton}
-          onPress={() => router.push('/contracts/create')}
-        >
-          <Plus size={24} color="#FFFFFF" />
-          <Text style={styles.createButtonText}>Tạo hợp đồng mới</Text>
-        </TouchableOpacity>
-
-        {/* Stats Cards */}
-        <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <FileText size={32} color="#208AEF" />
-            <Text style={styles.statNumber}>0</Text>
-            <Text style={styles.statLabel}>Hợp đồng</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Users size={32} color="#208AEF" />
-            <Text style={styles.statNumber}>0</Text>
-            <Text style={styles.statLabel}>Đối tác</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Clock size={32} color="#208AEF" />
-            <Text style={styles.statNumber}>0</Text>
-            <Text style={styles.statLabel}>Chờ ký</Text>
-          </View>
+        <View className="gap-2 pt-1">
+          <Pressable
+            onPress={() => navigate('/contracts/create')}
+            className="flex-row items-center justify-between rounded-xl border border-slate-100 p-3 active:bg-blue-50/30">
+            <View className="flex-row items-center gap-3">
+              <IconTile icon={FileText} size="sm" />
+              <View>
+                <Text className="text-xs font-semibold text-slate-800">Tạo hợp đồng</Text>
+                <Text className="text-[10.5px] text-slate-400">Bắt đầu một bản nháp mới.</Text>
+              </View>
+            </View>
+            <ChevronRight size={16} color="#94a3b8" />
+          </Pressable>
+          <Pressable
+            onPress={() => navigate('/partners/add')}
+            className="flex-row items-center justify-between rounded-xl border border-slate-100 p-3 active:bg-blue-50/30">
+            <View className="flex-row items-center gap-3">
+              <IconTile icon={UserPlus} tone="sky" size="sm" />
+              <View>
+                <Text className="text-xs font-semibold text-slate-800">Thêm đối tác</Text>
+                <Text className="text-[10.5px] text-slate-400">Lưu thông tin bên liên quan.</Text>
+              </View>
+            </View>
+            <ChevronRight size={16} color="#94a3b8" />
+          </Pressable>
         </View>
-
-        {/* Recent Contracts */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Hợp đồng gần đây</Text>
-          <View style={styles.emptyState}>
-            <FileText size={48} color="#CCC" />
-            <Text style={styles.emptyStateText}>Chưa có hợp đồng</Text>
-            <Text style={styles.emptyStateSubtext}>
-              Tạo hợp đồng đầu tiên của bạn
-            </Text>
-          </View>
-        </View>
-
-        {/* Quick Actions */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Thao tác nhanh</Text>
-          <View style={styles.quickActions}>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => router.push('/contracts/create')}
-            >
-              <FileText size={24} color="#208AEF" />
-              <Text style={styles.actionButtonText}>Tạo hợp đồng</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => router.push('/partners/add')}
-            >
-              <Users size={24} color="#208AEF" />
-              <Text style={styles.actionButtonText}>Thêm đối tác</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => router.push('/signing/enter-code')}
-            >
-              <Clock size={24} color="#208AEF" />
-              <Text style={styles.actionButtonText}>Ký với lời mời</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => router.push('/(tabs)/to-sign')}
-            >
-              <FileText size={24} color="#208AEF" />
-              <Text style={styles.actionButtonText}>Tài liệu cần ký</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      </View>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8F9FA',
-  },
-  scrollContent: {
-    paddingBottom: 24,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 16,
-    backgroundColor: '#FFFFFF',
-  },
-  greeting: {
-    fontSize: 14,
-    color: '#666',
-  },
-  userName: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1A1A1A',
-  },
-  headerRight: {
-    alignItems: 'flex-end',
-  },
-  time: {
-    fontSize: 12,
-    color: '#666',
-    marginBottom: 4,
-  },
-  brand: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#208AEF',
-  },
-  notice: {
-    backgroundColor: '#FFF9E6',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#FFE999',
-  },
-  noticeText: {
-    fontSize: 14,
-    color: '#856404',
-  },
-  createButton: {
-    backgroundColor: '#208AEF',
-    marginHorizontal: 20,
-    marginTop: 20,
-    borderRadius: 12,
-    paddingVertical: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  createButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    gap: 12,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#1A1A1A',
-    marginTop: 8,
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#666',
-    marginTop: 4,
-  },
-  section: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1A1A1A',
-    marginBottom: 16,
-  },
-  emptyState: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 32,
-    alignItems: 'center',
-  },
-  emptyStateText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1A1A1A',
-    marginTop: 16,
-  },
-  emptyStateSubtext: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 4,
-  },
-  quickActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  actionButton: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    width: '48%',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  actionButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1A1A1A',
-    marginTop: 8,
-    textAlign: 'center',
-  },
-});

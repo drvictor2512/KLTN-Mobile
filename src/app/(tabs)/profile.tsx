@@ -1,278 +1,159 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { User, Mail, Phone, Building2, MapPin, ChevronRight, LogOut, Settings, Shield, Bell, HelpCircle } from 'lucide-react-native';
+import { useState } from 'react';
+import { Alert, Pressable, Text, View } from 'react-native';
+import { ChevronDown, ChevronLeft, Eye, EyeOff, KeyRound, LogOut, Mail, Phone, Save, ShieldCheck, User } from 'lucide-react-native';
 
-const MOCK_USER = {
-  name: 'Trần Thắng',
-  email: 'tranthang@example.com',
-  phone: '0901234567',
-  company: 'Công ty TNHH ABC',
-  address: '123 Đường ABC, Quận 1, TP.HCM',
-};
+import { Avatar } from '@/components/contracthub/brand';
+import { Card, Field, Screen } from '@/components/contracthub/ui';
+import { currentUser } from '@/data/mock';
+import { goBack, replace } from '@/lib/navigate';
 
-export default function ProfileScreen() {
-  const handleLogout = () => {
-    Alert.alert(
-      'Đăng xuất',
-      'Bạn có chắc chắn muốn đăng xuất?',
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Đăng xuất',
-          style: 'destructive',
-          onPress: () => router.replace('/login')
-        }
-      ]
-    );
-  };
-
+function PasswordField({ label, placeholder, hint }: { label: string; placeholder: string; hint?: string }) {
+  const [visible, setVisible] = useState(false);
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Hồ sơ</Text>
-      </View>
-
-      <ScrollView style={styles.content}>
-        <View style={styles.profileSection}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{MOCK_USER.name.charAt(0)}</Text>
-          </View>
-          <Text style={styles.userName}>{MOCK_USER.name}</Text>
-          <Text style={styles.userEmail}>{MOCK_USER.email}</Text>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Thông tin cá nhân</Text>
-
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <User size={20} color="#6B7280" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Họ và tên</Text>
-                <Text style={styles.infoValue}>{MOCK_USER.name}</Text>
-              </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.infoRow}>
-              <Mail size={20} color="#6B7280" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Email</Text>
-                <Text style={styles.infoValue}>{MOCK_USER.email}</Text>
-              </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.infoRow}>
-              <Phone size={20} color="#6B7280" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Số điện thoại</Text>
-                <Text style={styles.infoValue}>{MOCK_USER.phone}</Text>
-              </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.infoRow}>
-              <Building2 size={20} color="#6B7280" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Công ty</Text>
-                <Text style={styles.infoValue}>{MOCK_USER.company}</Text>
-              </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.infoRow}>
-              <MapPin size={20} color="#6B7280" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Địa chỉ</Text>
-                <Text style={styles.infoValue}>{MOCK_USER.address}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Cài đặt</Text>
-
-          <TouchableOpacity style={styles.menuItem}>
-            <Settings size={20} color="#6B7280" />
-            <Text style={styles.menuText}>Cài đặt chung</Text>
-            <ChevronRight size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.menuItem}>
-            <Shield size={20} color="#6B7280" />
-            <Text style={styles.menuText}>Bảo mật</Text>
-            <ChevronRight size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.menuItem}>
-            <Bell size={20} color="#6B7280" />
-            <Text style={styles.menuText}>Thông báo</Text>
-            <ChevronRight size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.menuItem}>
-            <HelpCircle size={20} color="#6B7280" />
-            <Text style={styles.menuText}>Trợ giúp</Text>
-            <ChevronRight size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.section}>
-          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-            <LogOut size={20} color="#DC2626" />
-            <Text style={styles.logoutText}>Đăng xuất</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>ContractHub v1.0.0</Text>
-          <Text style={styles.footerText}>© 2026 ContractHub. All rights reserved.</Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    <Field
+      label={label}
+      placeholder={placeholder}
+      hint={hint}
+      secureTextEntry={!visible}
+      autoCapitalize="none"
+      right={
+        <Pressable accessibilityLabel="Hiển thị mật khẩu" onPress={() => setVisible((prev) => !prev)}>
+          {visible ? <EyeOff size={16} color="#94a3b8" /> : <Eye size={16} color="#94a3b8" />}
+        </Pressable>
+      }
+    />
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F9FAFB',
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  content: {
-    flex: 1,
-  },
-  profileSection: {
-    alignItems: 'center',
-    paddingVertical: 32,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#3B82F6',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  avatarText: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  userName: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  userEmail: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  section: {
-    paddingHorizontal: 16,
-    paddingTop: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 16,
-  },
-  infoCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  infoContent: {
-    flex: 1,
-  },
-  infoLabel: {
-    fontSize: 13,
-    color: '#6B7280',
-    marginBottom: 4,
-  },
-  infoValue: {
-    fontSize: 15,
-    color: '#111827',
-    fontWeight: '500',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#E5E7EB',
-    marginVertical: 12,
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderRadius: 12,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    gap: 12,
-  },
-  menuText: {
-    flex: 1,
-    fontSize: 15,
-    color: '#111827',
-    fontWeight: '500',
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FEF2F2',
-    paddingVertical: 16,
-    borderRadius: 12,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-  },
-  logoutText: {
-    fontSize: 15,
-    color: '#DC2626',
-    fontWeight: '600',
-  },
-  footer: {
-    alignItems: 'center',
-    paddingVertical: 32,
-    gap: 4,
-  },
-  footerText: {
-    fontSize: 12,
-    color: '#9CA3AF',
-  },
-});
+function InfoRow({ icon: Icon, value }: { icon: typeof User; value: string }) {
+  return (
+    <View className="flex-row items-center rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+      <View className="mr-2">
+        <Icon size={14} color="#94a3b8" />
+      </View>
+      <Text numberOfLines={1} className="flex-1 text-xs font-medium text-slate-700">
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+export default function ProfileScreen() {
+  const [fullName, setFullName] = useState(currentUser.name);
+  const [phone, setPhone] = useState(currentUser.phone);
+
+  const logout = () =>
+    Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất?', [
+      { text: 'Huỷ', style: 'cancel' },
+      { text: 'Đăng xuất', style: 'destructive', onPress: () => replace('/login') },
+    ]);
+
+  return (
+    <Screen
+      header={
+        <View className="flex-row items-center justify-between border-b border-slate-100 bg-white px-4 py-2.5">
+          <View className="flex-row items-center gap-2">
+            <Pressable onPress={() => goBack('/dashboard')} className="flex-row items-center">
+              <ChevronLeft size={16} color="#94a3b8" />
+              <Text className="text-xs font-medium text-slate-500">Tổng quan</Text>
+            </Pressable>
+            <Text className="text-xs text-slate-300">/</Text>
+            <Text className="text-xs font-semibold text-slate-700">Hồ sơ</Text>
+          </View>
+          <View className="flex-row items-center gap-2">
+            <Avatar initials={currentUser.initials} className="border-2 border-blue-100" />
+            <ChevronDown size={16} color="#94a3b8" />
+          </View>
+        </View>
+      }
+      contentClassName="px-4 py-4 gap-4">
+      <View className="gap-1">
+        <Text className="text-xl font-bold tracking-tight text-slate-900">Hồ sơ tài khoản</Text>
+        <Text className="text-xs leading-relaxed text-slate-500">
+          Quản lý thông tin cá nhân, mật khẩu và các phiên đăng nhập của bạn.
+        </Text>
+      </View>
+
+      <Card className="gap-3.5">
+        <View className="flex-row items-start justify-between">
+          <View className="flex-row items-center gap-3">
+            <Avatar initials={currentUser.initials} size="lg" className="border-4 border-blue-50" />
+            <View>
+              <Text className="text-base font-bold leading-tight text-slate-900">{currentUser.name}</Text>
+              <Text className="mt-0.5 text-[11px] text-slate-500">Thành viên từ {currentUser.memberSince}</Text>
+            </View>
+          </View>
+          <View className="flex-row items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5">
+            <ShieldCheck size={12} color="#64748b" />
+            <Text className="ml-1 text-[11px] font-medium text-slate-700">{currentUser.role}</Text>
+          </View>
+        </View>
+        <View className="gap-1.5 pt-1">
+          <InfoRow icon={User} value={currentUser.name} />
+          <InfoRow icon={Mail} value={currentUser.email} />
+          <InfoRow icon={Phone} value={currentUser.phone} />
+        </View>
+      </Card>
+
+      <Card className="gap-4">
+        <View>
+          <Text className="text-sm font-bold text-slate-900">Thông tin cá nhân</Text>
+          <Text className="mt-0.5 text-[11px] text-slate-500">
+            Email dùng để đăng nhập và hiện không thể thay đổi tại đây.
+          </Text>
+        </View>
+        <View className="gap-3.5">
+          <Field label="Email" value={currentUser.email} readOnly />
+          <Field label="Họ và tên" value={fullName} onChangeText={setFullName} />
+          <Field
+            label="Số điện thoại"
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            hint="Không bắt buộc với tài khoản chưa có số điện thoại."
+          />
+          <Pressable className="flex-row items-center justify-center rounded-xl bg-brand px-4 py-2.5 shadow active:opacity-80">
+            <Save size={14} color="#fff" />
+            <Text className="ml-1.5 text-xs font-semibold text-white">Lưu thay đổi</Text>
+          </Pressable>
+        </View>
+      </Card>
+
+      <Card className="gap-4">
+        <View>
+          <Text className="text-sm font-bold text-slate-900">Đổi mật khẩu</Text>
+          <Text className="mt-0.5 text-[11px] text-slate-500">
+            Đổi mật khẩu sẽ thu hồi toàn bộ phiên đăng nhập hiện có.
+          </Text>
+        </View>
+        <View className="flex-row items-start gap-2.5 rounded-xl border border-sky-100 bg-sky-50/70 p-3">
+          <View className="mt-0.5">
+            <KeyRound size={16} color="#0062cc" />
+          </View>
+          <View className="flex-1">
+            <Text className="mb-0.5 text-[11px] font-bold text-slate-800">Sau khi đổi mật khẩu</Text>
+            <Text className="text-[11px] leading-relaxed text-slate-600">
+              Tất cả phiên trên mọi thiết bị sẽ kết thúc. Bạn cần đăng nhập lại bằng mật khẩu mới.
+            </Text>
+          </View>
+        </View>
+        <View className="gap-3.5">
+          <PasswordField label="Mật khẩu hiện tại" placeholder="Nhập mật khẩu hiện tại" />
+          <PasswordField label="Mật khẩu mới" placeholder="Nhập mật khẩu mới" hint="Từ 12 đến 128 ký tự." />
+          <PasswordField label="Xác nhận mật khẩu mới" placeholder="Nhập lại mật khẩu mới" />
+          <Pressable className="flex-row items-center justify-center rounded-xl bg-brand px-4 py-2.5 shadow active:opacity-80">
+            <KeyRound size={14} color="#fff" />
+            <Text className="ml-1.5 text-xs font-semibold text-white">Đổi mật khẩu</Text>
+          </Pressable>
+        </View>
+      </Card>
+
+      <View className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
+        <Pressable onPress={logout} className="flex-row items-center justify-center gap-2 py-2 active:opacity-70">
+          <LogOut size={16} color="#e11d48" />
+          <Text className="text-xs font-semibold text-rose-600">Đăng xuất</Text>
+        </Pressable>
+      </View>
+    </Screen>
+  );
+}

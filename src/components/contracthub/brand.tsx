@@ -1,0 +1,49 @@
+import { Pressable, Text, View } from 'react-native';
+import { FileText } from 'lucide-react-native';
+
+type LogoProps = {
+  size?: 'sm' | 'md' | 'lg';
+  className?: string;
+  dark?: boolean;
+};
+
+const boxSize = { sm: 'h-8 w-8 rounded-lg', md: 'h-9 w-9 rounded-xl', lg: 'h-10 w-10 rounded-xl' };
+const iconSize = { sm: 16, md: 20, lg: 20 };
+
+export function Logo({ size = 'md', dark = false, className = '' }: LogoProps) {
+  return (
+    <View className={`flex-row items-center gap-2.5 ${className}`}>
+      <View className={`items-center justify-center bg-brand shadow-sm ${boxSize[size]}`}>
+        <FileText size={iconSize[size]} color="#fff" strokeWidth={2.2} />
+      </View>
+      <View>
+        <Text className={`font-bold leading-tight ${dark ? 'text-white' : 'text-slate-900'} ${size === 'lg' ? 'text-[17px]' : 'text-sm'}`}>
+          ContractHub
+        </Text>
+        <Text className={`text-[10px] font-medium ${dark ? 'text-blue-200/70' : 'text-slate-500'}`}>
+          Hợp đồng điện tử
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+type AvatarProps = {
+  initials: string;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  className?: string;
+  onPress?: () => void;
+};
+
+const avatarBox = { xs: 'h-6 w-6', sm: 'h-8 w-8', md: 'h-9 w-9', lg: 'h-12 w-12' };
+const avatarText = { xs: 'text-[10px]', sm: 'text-xs', md: 'text-xs', lg: 'text-base' };
+
+export function Avatar({ initials, size = 'sm', className = '', onPress }: AvatarProps) {
+  const body = (
+    <View className={`items-center justify-center rounded-full bg-brand-700 ${avatarBox[size]} ${className}`}>
+      <Text className={`font-bold text-white ${avatarText[size]}`}>{initials}</Text>
+    </View>
+  );
+  if (!onPress) return body;
+  return <Pressable onPress={onPress}>{body}</Pressable>;
+}

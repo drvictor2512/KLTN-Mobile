@@ -1,101 +1,74 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, SafeAreaView, ScrollView } from 'react-native';
-import { useRouter } from 'expo-router';
-import { CheckCircle, Home, FileText } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { CircleCheck, ExternalLink, RefreshCw, X } from 'lucide-react-native';
+
+import { GuestShell } from '@/components/contracthub/guest-shell';
+import { guestSession } from '@/data/mock';
+import { replace } from '@/lib/navigate';
 
 export default function SigningSuccessScreen() {
-  const router = useRouter();
+  const [toast, setToast] = useState(true);
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <ScrollView className="flex-1" contentContainerClassName="flex-1">
-        <View className="flex-1 px-6 py-8 justify-center items-center">
-          {/* Success Icon */}
-          <View className="items-center mb-8">
-            <View className="w-24 h-24 bg-green-100 rounded-full items-center justify-center mb-6">
-              <CheckCircle size={60} color="#10B981" />
+    <GuestShell
+      step={3}
+      background="bg-[#f5f8fc]"
+      topNotice={
+        toast ? (
+          <View className="bg-[#f5f8fc] px-4 py-2">
+            <View className="flex-row items-center justify-between rounded-xl border border-[#a7f3d0] bg-[#ecfdf5] px-3.5 py-2.5 shadow-sm">
+              <View className="flex-1 flex-row items-center gap-2">
+                <CircleCheck size={16} color="#059669" />
+                <Text className="text-xs font-medium text-[#065f46]">Đã ký tài liệu thành công.</Text>
+              </View>
+              <Pressable accessibilityLabel="Đóng thông báo" onPress={() => setToast(false)} className="ml-2">
+                <X size={14} color="#047857" />
+              </Pressable>
             </View>
           </View>
+        ) : null
+      }>
+      <View className="items-center rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+        <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50">
+          <CircleCheck size={24} color="#059669" />
+        </View>
+        <Text className="text-base font-bold leading-tight text-slate-900">Đã ký tài liệu thành công</Text>
+        <Text className="mb-4 mt-1 text-center text-xs text-slate-500">
+          Lượt ký của <Text className="font-medium text-slate-700">Trần Thắng</Text> đã được ghi nhận an toàn.
+        </Text>
 
-          {/* Title */}
-          <Text className="text-3xl font-bold text-center mb-3">
-            Ký tài liệu thành công!
-          </Text>
-
-          {/* Description */}
-          <Text className="text-base text-gray-600 text-center mb-8 px-4">
-            Tài liệu đã được ký thành công. Bạn có thể xem chi tiết tài liệu hoặc quay về trang chủ.
-          </Text>
-
-          {/* Contract Info Card */}
-          <View className="w-full bg-gray-50 p-4 rounded-lg mb-8">
-            <View className="flex-row items-center mb-3">
-              <FileText size={20} color="#3B82F6" />
-              <Text className="text-base font-semibold ml-2">Thông tin tài liệu</Text>
-            </View>
-
-            <View className="space-y-2">
-              <View className="flex-row justify-between py-2 border-b border-gray-200">
-                <Text className="text-sm text-gray-600">Tên hợp đồng</Text>
-                <Text className="text-sm font-medium">Hợp đồng mua bán</Text>
-              </View>
-
-              <View className="flex-row justify-between py-2 border-b border-gray-200">
-                <Text className="text-sm text-gray-600">Mã hợp đồng</Text>
-                <Text className="text-sm font-medium">HD-001</Text>
-              </View>
-
-              <View className="flex-row justify-between py-2 border-b border-gray-200">
-                <Text className="text-sm text-gray-600">Thời gian ký</Text>
-                <Text className="text-sm font-medium">12:30, 05/10/2024</Text>
-              </View>
-
-              <View className="flex-row justify-between py-2">
-                <Text className="text-sm text-gray-600">Trạng thái</Text>
-                <View className="bg-green-100 px-2 py-1 rounded">
-                  <Text className="text-xs font-medium text-green-700">Đã ký</Text>
-                </View>
-              </View>
-            </View>
+        <View className="mb-5 w-full gap-2.5 rounded-xl border border-slate-200/70 bg-[#f8fafc] p-3">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-xs text-slate-400">Loại tài liệu</Text>
+            <Text className="text-xs font-semibold text-slate-800">Hợp đồng</Text>
           </View>
-
-          {/* Additional Info */}
-          <View className="w-full bg-blue-50 p-4 rounded-lg mb-8">
-            <Text className="text-sm text-gray-700 text-center">
-              Bản sao tài liệu đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư để tải về.
-            </Text>
-          </View>
-
-          {/* Action Buttons */}
-          <View className="w-full space-y-3">
-            <TouchableOpacity
-              onPress={() => router.push('/contracts/1')}
-              className="bg-blue-600 py-4 rounded-lg"
-            >
-              <Text className="text-white text-center font-semibold text-base">
-                Xem chi tiết hợp đồng
+          <View className="gap-1 border-t border-slate-100 pt-1">
+            <Text className="text-xs text-slate-400">Mã tài liệu</Text>
+            <View className="rounded border border-slate-200 bg-white px-2 py-1">
+              <Text selectable className="font-mono text-[11px] text-slate-700">
+                {guestSession.documentId}
               </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => router.push('/(tabs)/dashboard')}
-              className="border border-gray-300 py-4 rounded-lg flex-row items-center justify-center"
-            >
-              <Home size={20} color="#374151" />
-              <Text className="text-gray-700 text-center font-semibold text-base ml-2">
-                Về trang chủ
-              </Text>
-            </TouchableOpacity>
+            </View>
           </View>
-
-          {/* Help Text */}
-          <View className="mt-8">
-            <Text className="text-xs text-gray-500 text-center">
-              Nếu có vấn đề hoặc cần hỗ trợ, vui lòng liên hệ bộ phận CSKH
-            </Text>
+          <View className="flex-row items-center justify-between border-t border-slate-100 pt-1">
+            <Text className="text-xs text-slate-400">Thời điểm ký</Text>
+            <Text className="text-xs font-medium text-slate-700">{guestSession.signedAt}</Text>
           </View>
         </View>
-      </ScrollView>
-    </SafeAreaView>
+
+        <View className="w-full gap-2.5">
+          <Pressable className="flex-row items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 shadow-sm active:bg-slate-50">
+            <Text className="text-xs font-medium text-slate-700">Xem ảnh chữ ký</Text>
+            <ExternalLink size={14} color="#94a3b8" />
+          </Pressable>
+          <Pressable
+            onPress={() => replace('/signing/enter-code')}
+            className="flex-row items-center justify-center gap-2 rounded-xl px-4 py-2 active:opacity-70">
+            <RefreshCw size={14} color="#94a3b8" />
+            <Text className="text-xs text-slate-600">Dùng lời mời khác</Text>
+          </Pressable>
+        </View>
+      </View>
+    </GuestShell>
   );
 }
