@@ -1,20 +1,47 @@
-import { useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import Toast from 'react-native-toast-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AtSign, Check, CircleCheck, ChevronLeft, Clock, RefreshCw } from 'lucide-react-native';
 
 import { Logo } from '@/components/contracthub/brand';
-import { useCountdown } from '@/hooks/use-countdown';
-import { currentUser } from '@/data/mock';
+import { resendRegistrationOtp, verifyRegistration } from '@/lib/auth/auth-api';
+import { useAuth } from '@/lib/auth/auth-context';
+import { getAuthErrorMessage } from '@/lib/auth/auth-error-message';
+import { formatOtpRemainingTime, getOtpRemainingSeconds } from '@/lib/auth/otp-expiry';
 import { goBack, replace } from '@/lib/navigate';
+
+function firstParam(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
+}
 
 export default function VerifyEmailScreen() {
   const insets = useSafeAreaInsets();
+  const { startSession } = useAuth();
+  const params = useLocalSearchParams<{ email?: string; expiresAt?: string; resendAvailableAt?: string }>();
+  const email = firstParam(params.email);
+
+  const [expiresAt, setExpiresAt] = useState(() => firstParam(params.expiresAt) || null);
+  const [resendAvailableAt, setResendAvailableAt] = useState(() => firstParam(params.resendAvailableAt) || null);
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [notice, setNotice] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const inputs = useRef<(TextInput | null)[]>([]);
-  const validity = useCountdown(300);
-  const resend = useCountdown(60);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const remainingSeconds = expiresAt ? getOtpRemainingSeconds(expiresAt, now) : 0;
+  const resendRemainingSeconds = resendAvailableAt ? getOtpRemainingSeconds(resendAvailableAt, now) : 0;
+  const isExpired = !expiresAt || remainingSeconds <= 0;
+  const canResend = resendRemainingSeconds <= 0;
+  const otp = useMemo(() => digits.join(''), [digits]);
+  const isPending = isVerifying || isResending;
 
   const setDigit = (index: number, value: string) => {
     const digit = value.replace(/\D/g, '').slice(-1);
@@ -35,12 +62,60 @@ export default function VerifyEmailScreen() {
       value={digits[index]}
       onChangeText={(value) => setDigit(index, value)}
       onKeyPress={({ nativeEvent }) => onKeyPress(index, nativeEvent.key)}
+      editable={!isPending}
       keyboardType="number-pad"
       maxLength={1}
       selectTextOnFocus
       className="h-8 w-7 p-0 text-center font-mono text-base font-semibold text-slate-800"
     />
   );
+
+  const handleVerify = async () => {
+    if (isPending || otp.length !== 6) return;
+
+    if (isExpired) {
+      Toast.show({ type: 'error', text1: 'Mã OTP đã hết hạn. Vui lòng yêu cầu gửi lại mã mới.' });
+      return;
+    }
+
+    setIsVerifying(true);
+
+    try {
+      const response = await verifyRegistration({ email, otp });
+      startSession(response);
+      Toast.show({ type: 'success', text1: 'Email đã được xác minh. Chào mừng bạn đến với ContractHub.' });
+      replace('/dashboard');
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: getAuthErrorMessage(error, 'Không thể xác minh OTP. Vui lòng kiểm tra mã và thử lại.'),
+      });
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (isPending || !canResend || !email) return;
+
+    setIsResending(true);
+
+    try {
+      const response = await resendRegistrationOtp({ email });
+      setExpiresAt(response.expiresAt);
+      setResendAvailableAt(response.resendAvailableAt);
+      setDigits(['', '', '', '', '', '']);
+      setNotice(true);
+      Toast.show({ type: 'success', text1: response.message });
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: getAuthErrorMessage(error, 'Không thể gửi lại mã OTP. Vui lòng thử lại sau.'),
+      });
+    } finally {
+      setIsResending(false);
+    }
+  };
 
   return (
     <View className="flex-1 bg-white">
@@ -82,7 +157,9 @@ export default function VerifyEmailScreen() {
 
           <View className="flex-row items-center gap-2 rounded-xl border border-sky-100 bg-sky-50 px-3.5 py-2.5">
             <Clock size={16} color="#0284c7" />
-            <Text className="text-xs font-semibold tracking-wide text-sky-800">Mã còn hiệu lực {validity.label}</Text>
+            <Text className="text-xs font-semibold tracking-wide text-sky-800">
+              {isExpired ? 'Mã đã hết hiệu lực' : `Mã còn hiệu lực ${formatOtpRemainingTime(remainingSeconds)}`}
+            </Text>
           </View>
 
           <View>
@@ -90,7 +167,7 @@ export default function VerifyEmailScreen() {
             <View>
               <TextInput
                 editable={false}
-                value={currentUser.email}
+                value={email}
                 className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-600"
               />
               <View className="absolute inset-y-0 right-3 justify-center">
@@ -113,23 +190,23 @@ export default function VerifyEmailScreen() {
 
           <View className="gap-2.5 pt-2">
             <Pressable
-              onPress={() => replace('/dashboard')}
-              className="flex-row items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 shadow-sm shadow-blue-500/20 active:opacity-80">
-              <CircleCheck size={16} color="#fff" />
-              <Text className="text-sm font-medium text-white">Xác minh email</Text>
+              onPress={() => void handleVerify()}
+              disabled={isPending || otp.length !== 6}
+              className={`flex-row items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 shadow-sm shadow-blue-500/20 active:opacity-80 ${isPending || otp.length !== 6 ? 'opacity-60' : ''}`}>
+              {isVerifying ? <ActivityIndicator color="#fff" size="small" /> : <CircleCheck size={16} color="#fff" />}
+              <Text className="text-sm font-medium text-white">{isVerifying ? 'Đang xác minh…' : 'Xác minh email'}</Text>
             </Pressable>
             <Pressable
-              disabled={resend.remaining > 0}
-              onPress={() => {
-                resend.reset();
-                validity.reset();
-                setDigits(['', '', '', '', '', '']);
-                setNotice(true);
-              }}
+              disabled={isPending || !canResend}
+              onPress={() => void handleResend()}
               className="flex-row items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 active:bg-slate-100">
-              <RefreshCw size={14} color="#94a3b8" />
+              {isResending ? (
+                <ActivityIndicator color="#94a3b8" size="small" />
+              ) : (
+                <RefreshCw size={14} color="#94a3b8" />
+              )}
               <Text className="text-xs font-medium text-slate-500">
-                {resend.remaining > 0 ? `Gửi lại sau ${resend.label}` : 'Gửi lại mã'}
+                {canResend ? 'Gửi lại mã' : `Gửi lại sau ${formatOtpRemainingTime(resendRemainingSeconds)}`}
               </Text>
             </Pressable>
           </View>

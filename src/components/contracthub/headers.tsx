@@ -18,6 +18,8 @@ import {
 } from 'lucide-react-native';
 
 import { currentUser } from '@/data/mock';
+import { useAuth } from '@/lib/auth/auth-context';
+import { getInitials } from '@/lib/auth/user-display';
 import { goBack, navigate } from '@/lib/navigate';
 import { Avatar, Logo } from './brand';
 
@@ -26,6 +28,10 @@ export function MainHeader({
 }: {
   variant: 'dashboard' | 'contracts' | 'partners' | 'to-sign';
 }) {
+  const { user } = useAuth();
+  const displayName = user?.fullName ?? currentUser.name;
+  const initials = user ? getInitials(user.fullName) : currentUser.initials;
+
   return (
     <View className="flex-row items-center justify-between border-b border-slate-200/80 bg-white px-4 py-3">
       <Logo />
@@ -40,7 +46,7 @@ export function MainHeader({
           <Pressable
             onPress={() => navigate('/profile')}
             className="flex-row items-center gap-1.5 border-l border-slate-200 pl-2.5">
-            <Avatar initials={currentUser.initials} className="border-2 border-blue-100" />
+            <Avatar initials={initials} className="border-2 border-blue-100" />
             <ChevronDown size={14} color="#94a3b8" />
           </Pressable>
         </View>
@@ -53,7 +59,7 @@ export function MainHeader({
             <Plus size={14} color="#fff" strokeWidth={2.5} />
             <Text className="text-xs font-semibold text-white">Tạo mới</Text>
           </Pressable>
-          <Avatar initials={currentUser.initials} onPress={() => navigate('/profile')} className="border-2 border-blue-100" />
+          <Avatar initials={initials} onPress={() => navigate('/profile')} className="border-2 border-blue-100" />
         </View>
       ) : null}
       {variant === 'partners' ? (
@@ -68,9 +74,9 @@ export function MainHeader({
         <Pressable
           onPress={() => navigate('/profile')}
           className="flex-row items-center gap-2 rounded-full border border-slate-200/70 bg-slate-50 px-2 py-1">
-          <Avatar initials={currentUser.initials} size="xs" />
+          <Avatar initials={initials} size="xs" />
           <Text numberOfLines={1} className="max-w-[85px] text-xs font-medium text-slate-700">
-            {currentUser.name}
+            {displayName}
           </Text>
           <ChevronDown size={14} color="#94a3b8" />
         </Pressable>

@@ -1,14 +1,46 @@
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
-import { ChevronDown, ChevronLeft, Eye, EyeOff, KeyRound, LogOut, Mail, Phone, Save, ShieldCheck, User } from 'lucide-react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
+import {
+  ChevronDown,
+  ChevronLeft,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LogOut,
+  Mail,
+  Phone,
+  Save,
+  ShieldCheck,
+  User,
+} from 'lucide-react-native';
+import Toast from 'react-native-toast-message';
 
 import { Avatar } from '@/components/contracthub/brand';
 import { Card, Field, Screen } from '@/components/contracthub/ui';
-import { currentUser } from '@/data/mock';
+import { formatDate } from '@/lib/formatters';
+import { logout as logoutRequest } from '@/lib/auth/auth-api';
+import { useAuth } from '@/lib/auth/auth-context';
+import { getAuthErrorMessage } from '@/lib/auth/auth-error-message';
+import { getInitials, getRoleLabel } from '@/lib/auth/user-display';
 import { goBack, replace } from '@/lib/navigate';
 
-function PasswordField({ label, placeholder, hint }: { label: string; placeholder: string; hint?: string }) {
+function PasswordField({
+  label,
+  placeholder,
+  hint,
+}: {
+  label: string;
+  placeholder: string;
+  hint?: string;
+}) {
   const [visible, setVisible] = useState(false);
+
   return (
     <Field
       label={label}
@@ -17,21 +49,39 @@ function PasswordField({ label, placeholder, hint }: { label: string; placeholde
       secureTextEntry={!visible}
       autoCapitalize="none"
       right={
-        <Pressable accessibilityLabel="Hiển thị mật khẩu" onPress={() => setVisible((prev) => !prev)}>
-          {visible ? <EyeOff size={16} color="#94a3b8" /> : <Eye size={16} color="#94a3b8" />}
+        <Pressable
+          accessibilityLabel="Hiển thị mật khẩu"
+          onPress={() => setVisible((prev) => !prev)}
+          className="h-10 w-10 items-center justify-center"
+        >
+          {visible ? (
+            <EyeOff size={17} color="#94a3b8" />
+          ) : (
+            <Eye size={17} color="#94a3b8" />
+          )}
         </Pressable>
       }
     />
   );
 }
 
-function InfoRow({ icon: Icon, value }: { icon: typeof User; value: string }) {
+function InfoRow({
+  icon: Icon,
+  value,
+}: {
+  icon: typeof User;
+  value: string;
+}) {
   return (
-    <View className="flex-row items-center rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+    <View className="min-h-11 flex-row items-center rounded-xl border border-slate-100 bg-slate-50 px-3">
       <View className="mr-2">
-        <Icon size={14} color="#94a3b8" />
+        <Icon size={15} color="#94a3b8" />
       </View>
-      <Text numberOfLines={1} className="flex-1 text-xs font-medium text-slate-700">
+
+      <Text
+        numberOfLines={1}
+        className="flex-1 text-sm font-medium text-slate-700"
+      >
         {value}
       </Text>
     </View>
@@ -39,72 +89,192 @@ function InfoRow({ icon: Icon, value }: { icon: typeof User; value: string }) {
 }
 
 export default function ProfileScreen() {
-  const [fullName, setFullName] = useState(currentUser.name);
-  const [phone, setPhone] = useState(currentUser.phone);
+  const { user, endSession } = useAuth();
 
-  const logout = () =>
-    Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất?', [
-      { text: 'Huỷ', style: 'cancel' },
-      { text: 'Đăng xuất', style: 'destructive', onPress: () => replace('/login') },
-    ]);
+  const [fullName, setFullName] = useState(
+    user?.fullName ?? '',
+  );
+  const [phone, setPhone] = useState(user?.phone ?? '');
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const displayName = user?.fullName ?? '';
+  const email = user?.email ?? '';
+  const phoneValue = user?.phone ?? 'Chưa cập nhật';
+
+  const initials = user
+    ? getInitials(user.fullName)
+    : 'U';
+
+  const roleLabel = user
+    ? getRoleLabel(user.role)
+    : '';
+
+  const memberSince = user
+    ? formatDate(user.createdAt)
+    : '';
+
+  const performLogout = async () => {
+    setIsLoggingOut(true);
+
+    try {
+      await logoutRequest();
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: getAuthErrorMessage(
+          error,
+          'Không thể đăng xuất. Vui lòng thử lại.',
+        ),
+      });
+    } finally {
+      endSession();
+      setIsLoggingOut(false);
+      replace('/login');
+    }
+  };
+
+  const confirmLogout = () =>
+    Alert.alert(
+      'Đăng xuất',
+      'Bạn có chắc chắn muốn đăng xuất?',
+      [
+        {
+          text: 'Huỷ',
+          style: 'cancel',
+        },
+        {
+          text: 'Đăng xuất',
+          style: 'destructive',
+          onPress: () => void performLogout(),
+        },
+      ],
+    );
 
   return (
     <Screen
       header={
-        <View className="flex-row items-center justify-between border-b border-slate-100 bg-white px-4 py-2.5">
+        <View className="flex-row items-center justify-between border-b border-slate-100 bg-white px-4 py-3">
           <View className="flex-row items-center gap-2">
-            <Pressable onPress={() => goBack('/dashboard')} className="flex-row items-center">
-              <ChevronLeft size={16} color="#94a3b8" />
-              <Text className="text-xs font-medium text-slate-500">Tổng quan</Text>
+            <Pressable
+              onPress={() => goBack('/dashboard')}
+              className="flex-row items-center"
+            >
+              <ChevronLeft size={18} color="#94a3b8" />
+
+              <Text className="text-sm font-medium text-slate-500">
+                Tổng quan
+              </Text>
             </Pressable>
-            <Text className="text-xs text-slate-300">/</Text>
-            <Text className="text-xs font-semibold text-slate-700">Hồ sơ</Text>
+
+            <Text className="text-sm text-slate-300">
+              /
+            </Text>
+
+            <Text className="text-sm font-semibold text-slate-700">
+              Hồ sơ
+            </Text>
           </View>
+
           <View className="flex-row items-center gap-2">
-            <Avatar initials={currentUser.initials} className="border-2 border-blue-100" />
-            <ChevronDown size={16} color="#94a3b8" />
+            <Avatar
+              initials={initials}
+              className="border-2 border-blue-100"
+            />
+
+            <ChevronDown size={17} color="#94a3b8" />
           </View>
         </View>
       }
-      contentClassName="px-4 py-4 gap-4">
+      contentClassName="px-4 py-5 gap-4"
+    >
+      {/* Page title */}
       <View className="gap-1">
-        <Text className="text-xl font-bold tracking-tight text-slate-900">Hồ sơ tài khoản</Text>
-        <Text className="text-xs leading-relaxed text-slate-500">
-          Quản lý thông tin cá nhân, mật khẩu và các phiên đăng nhập của bạn.
+        <Text className="text-2xl font-bold tracking-tight text-slate-900">
+          Hồ sơ tài khoản
+        </Text>
+
+        <Text className="text-sm leading-5 text-slate-500">
+          Quản lý thông tin cá nhân, mật khẩu và các phiên đăng
+          nhập của bạn.
         </Text>
       </View>
 
-      <Card className="gap-3.5">
+      {/* Account overview */}
+      <Card className="gap-4">
         <View className="flex-row items-start justify-between">
-          <View className="flex-row items-center gap-3">
-            <Avatar initials={currentUser.initials} size="lg" className="border-4 border-blue-50" />
-            <View>
-              <Text className="text-base font-bold leading-tight text-slate-900">{currentUser.name}</Text>
-              <Text className="mt-0.5 text-[11px] text-slate-500">Thành viên từ {currentUser.memberSince}</Text>
+          <View className="flex-1 flex-row items-center gap-3">
+            <Avatar
+              initials={initials}
+              size="lg"
+              className="border-4 border-blue-50"
+            />
+
+            <View className="flex-1">
+              <Text className="text-lg font-bold leading-tight text-slate-900">
+                {displayName}
+              </Text>
+
+              {memberSince ? (
+                <Text className="mt-1 text-xs text-slate-500">
+                  Thành viên từ {memberSince}
+                </Text>
+              ) : null}
             </View>
           </View>
-          <View className="flex-row items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5">
-            <ShieldCheck size={12} color="#64748b" />
-            <Text className="ml-1 text-[11px] font-medium text-slate-700">{currentUser.role}</Text>
+
+          <View className="ml-2 flex-row items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1">
+            <ShieldCheck size={13} color="#64748b" />
+
+            <Text className="ml-1 text-[11px] font-medium text-slate-700">
+              {roleLabel}
+            </Text>
           </View>
         </View>
-        <View className="gap-1.5 pt-1">
-          <InfoRow icon={User} value={currentUser.name} />
-          <InfoRow icon={Mail} value={currentUser.email} />
-          <InfoRow icon={Phone} value={currentUser.phone} />
+
+        <View className="gap-2 pt-1">
+          <InfoRow
+            icon={User}
+            value={displayName}
+          />
+
+          <InfoRow
+            icon={Mail}
+            value={email}
+          />
+
+          <InfoRow
+            icon={Phone}
+            value={phoneValue}
+          />
         </View>
       </Card>
 
+      {/* Personal information */}
       <Card className="gap-4">
         <View>
-          <Text className="text-sm font-bold text-slate-900">Thông tin cá nhân</Text>
-          <Text className="mt-0.5 text-[11px] text-slate-500">
-            Email dùng để đăng nhập và hiện không thể thay đổi tại đây.
+          <Text className="text-base font-bold text-slate-900">
+            Thông tin cá nhân
+          </Text>
+
+          <Text className="mt-1 text-xs leading-5 text-slate-500">
+            Email dùng để đăng nhập và hiện không thể thay đổi tại
+            đây.
           </Text>
         </View>
-        <View className="gap-3.5">
-          <Field label="Email" value={currentUser.email} readOnly />
-          <Field label="Họ và tên" value={fullName} onChangeText={setFullName} />
+
+        <View className="gap-4">
+          <Field
+            label="Email"
+            value={email}
+            readOnly
+          />
+
+          <Field
+            label="Họ và tên"
+            value={fullName}
+            onChangeText={setFullName}
+          />
+
           <Field
             label="Số điện thoại"
             value={phone}
@@ -112,46 +282,100 @@ export default function ProfileScreen() {
             keyboardType="phone-pad"
             hint="Không bắt buộc với tài khoản chưa có số điện thoại."
           />
-          <Pressable className="flex-row items-center justify-center rounded-xl bg-brand px-4 py-2.5 shadow active:opacity-80">
-            <Save size={14} color="#fff" />
-            <Text className="ml-1.5 text-xs font-semibold text-white">Lưu thay đổi</Text>
+
+          <Pressable className="h-12 flex-row items-center justify-center rounded-xl bg-brand px-4 shadow active:opacity-80">
+            <Save size={16} color="#fff" />
+
+            <Text className="ml-2 text-sm font-semibold text-white">
+              Lưu thay đổi
+            </Text>
           </Pressable>
         </View>
       </Card>
 
+      {/* Change password */}
       <Card className="gap-4">
         <View>
-          <Text className="text-sm font-bold text-slate-900">Đổi mật khẩu</Text>
-          <Text className="mt-0.5 text-[11px] text-slate-500">
-            Đổi mật khẩu sẽ thu hồi toàn bộ phiên đăng nhập hiện có.
+          <Text className="text-base font-bold text-slate-900">
+            Đổi mật khẩu
+          </Text>
+
+          <Text className="mt-1 text-xs leading-5 text-slate-500">
+            Đổi mật khẩu sẽ thu hồi toàn bộ phiên đăng nhập hiện
+            có.
           </Text>
         </View>
-        <View className="flex-row items-start gap-2.5 rounded-xl border border-sky-100 bg-sky-50/70 p-3">
+
+        {/* Notice */}
+        <View className="flex-row items-start gap-2.5 rounded-xl border border-sky-100 bg-sky-50/70 p-3.5">
           <View className="mt-0.5">
-            <KeyRound size={16} color="#0062cc" />
+            <KeyRound size={17} color="#0062cc" />
           </View>
+
           <View className="flex-1">
-            <Text className="mb-0.5 text-[11px] font-bold text-slate-800">Sau khi đổi mật khẩu</Text>
-            <Text className="text-[11px] leading-relaxed text-slate-600">
-              Tất cả phiên trên mọi thiết bị sẽ kết thúc. Bạn cần đăng nhập lại bằng mật khẩu mới.
+            <Text className="mb-1 text-xs font-bold text-slate-800">
+              Sau khi đổi mật khẩu
+            </Text>
+
+            <Text className="text-xs leading-5 text-slate-600">
+              Tất cả phiên trên mọi thiết bị sẽ kết thúc. Bạn cần
+              đăng nhập lại bằng mật khẩu mới.
             </Text>
           </View>
         </View>
-        <View className="gap-3.5">
-          <PasswordField label="Mật khẩu hiện tại" placeholder="Nhập mật khẩu hiện tại" />
-          <PasswordField label="Mật khẩu mới" placeholder="Nhập mật khẩu mới" hint="Từ 12 đến 128 ký tự." />
-          <PasswordField label="Xác nhận mật khẩu mới" placeholder="Nhập lại mật khẩu mới" />
-          <Pressable className="flex-row items-center justify-center rounded-xl bg-brand px-4 py-2.5 shadow active:opacity-80">
-            <KeyRound size={14} color="#fff" />
-            <Text className="ml-1.5 text-xs font-semibold text-white">Đổi mật khẩu</Text>
+
+        <View className="gap-4">
+          <PasswordField
+            label="Mật khẩu hiện tại"
+            placeholder="Nhập mật khẩu hiện tại"
+          />
+
+          <PasswordField
+            label="Mật khẩu mới"
+            placeholder="Nhập mật khẩu mới"
+            hint="Từ 12 đến 128 ký tự."
+          />
+
+          <PasswordField
+            label="Xác nhận mật khẩu mới"
+            placeholder="Nhập lại mật khẩu mới"
+          />
+
+          <Pressable className="h-12 flex-row items-center justify-center rounded-xl bg-brand px-4 shadow active:opacity-80">
+            <KeyRound size={16} color="#fff" />
+
+            <Text className="ml-2 text-sm font-semibold text-white">
+              Đổi mật khẩu
+            </Text>
           </Pressable>
         </View>
       </Card>
 
-      <View className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
-        <Pressable onPress={logout} className="flex-row items-center justify-center gap-2 py-2 active:opacity-70">
-          <LogOut size={16} color="#e11d48" />
-          <Text className="text-xs font-semibold text-rose-600">Đăng xuất</Text>
+      {/* Logout */}
+      <View className="rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm">
+        <Pressable
+          onPress={confirmLogout}
+          disabled={isLoggingOut}
+          className={`h-12 flex-row items-center justify-center gap-2 rounded-xl active:opacity-70 ${isLoggingOut ? 'opacity-60' : ''
+            }`}
+        >
+          {isLoggingOut ? (
+            <ActivityIndicator
+              color="#e11d48"
+              size="small"
+            />
+          ) : (
+            <LogOut
+              size={17}
+              color="#e11d48"
+            />
+          )}
+
+          <Text className="text-sm font-semibold text-rose-600">
+            {isLoggingOut
+              ? 'Đang đăng xuất…'
+              : 'Đăng xuất'}
+          </Text>
         </Pressable>
       </View>
     </Screen>

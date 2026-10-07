@@ -1,10 +1,20 @@
 import { Redirect } from 'expo-router';
 
-export default function Index() {
-  // TODO: Check if user is authenticated
-  const isAuthenticated = false;
+import { SessionErrorScreen, SessionLoadingScreen } from '@/components/contracthub/session-screens';
+import { useAuth } from '@/lib/auth/auth-context';
 
-  if (isAuthenticated) {
+export default function Index() {
+  const { status, retrySession } = useAuth();
+
+  if (status === 'loading') {
+    return <SessionLoadingScreen />;
+  }
+
+  if (status === 'error') {
+    return <SessionErrorScreen onRetry={() => void retrySession()} />;
+  }
+
+  if (status === 'authenticated') {
     return <Redirect href="/(tabs)/dashboard" />;
   }
 

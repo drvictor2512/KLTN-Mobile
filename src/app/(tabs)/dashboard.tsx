@@ -3,16 +3,20 @@ import { ArrowRight, Building2, ChevronRight, FileText, PenLine, Plus, ShieldChe
 
 import { MainHeader } from '@/components/contracthub/headers';
 import { IconTile, Screen } from '@/components/contracthub/ui';
+import { useAuth } from '@/lib/auth/auth-context';
 import { navigate } from '@/lib/navigate';
 
 const cardClass = 'rounded-2xl border border-slate-200/80 bg-white shadow-sm';
 
 export default function DashboardScreen() {
+  const { user } = useAuth();
+  const firstName = user?.fullName ?? 'bạn';
+
   return (
     <Screen header={<MainHeader variant="dashboard" />} contentClassName="px-4 pt-4 pb-6 gap-4">
       <View className="pt-1">
         <Text className="text-[10.5px] font-bold uppercase tracking-wider text-brand">KHÔNG GIAN LÀM VIỆC</Text>
-        <Text className="mt-1 text-xl font-bold text-slate-900">Xin chào, Trần Thắng</Text>
+        <Text className="mt-1 text-xl font-bold text-slate-900">Xin chào, {firstName}</Text>
         <Text className="mt-1 text-xs leading-relaxed text-slate-500">
           Theo dõi công việc đang diễn ra và bắt đầu nhanh các thao tác thường dùng.
         </Text>
