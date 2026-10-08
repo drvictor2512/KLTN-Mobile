@@ -42,12 +42,12 @@ export async function listContractPartners(signal?: AbortSignal) {
 }
 export function validateDocument(file: DocumentPickerAsset) {
   const size = file.file?.size ?? file.size;
-  if (size === undefined || size <= 0) throw new Error('Tệp không được để trống hoặc không xác định được dung lượng.');
+  if (size === undefined || !Number.isFinite(size) || size <= 0) throw new Error('Tệp không được để trống hoặc không xác định được dung lượng.');
   if (size > 20 * 1024 * 1024) throw new Error('Tệp không được vượt quá 20 MiB.');
-  if (!['application/pdf', 'image/png', 'image/jpeg'].includes((file.mimeType ?? '').toLowerCase()) &&
+  if (!['application/pdf', 'image/png', 'image/jpeg'].includes((file.file?.type || file.mimeType || '').toLowerCase()) &&
       !/\.(pdf|png|jpe?g)$/i.test(file.name)) throw new Error('Chỉ chấp nhận PDF, PNG hoặc JPEG.');
 }
-export async function createContractVersion(id: string, file: DocumentPickerAsset, note: string) {
+export async function createContractVersion(id: string, file: DocumentPickerAsset, note = '', onProgress?: (percent: number) => void) {
   requireUuid(id);
   validateDocument(file);
   const changeNote = note.trim();
@@ -58,12 +58,20 @@ export async function createContractVersion(id: string, file: DocumentPickerAsse
     form.append('file', file.file, file.name);
   } else {
     const extension = file.name.split('.').pop()?.toLowerCase();
-    const mime = ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' } as Record<string, string>)[extension ?? ''];
-    form.append('file', { uri: file.uri, name: file.name, type: mime ?? file.mimeType ?? 'application/octet-stream' } as unknown as Blob);
+    const declaredMime = file.mimeType?.toLowerCase();
+    const mime = declaredMime && ['application/pdf', 'image/png', 'image/jpeg'].includes(declaredMime)
+      ? declaredMime
+      : ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' } as Record<string, string>)[extension ?? ''];
+    form.append('file', { uri: file.uri, name: file.name, type: mime ?? 'application/octet-stream' } as unknown as Blob);
   }
   if (changeNote) form.append('changeNote', changeNote);
   return (await apiClient.post<ContractVersion>(`${contractPath(id)}/versions`, form, {
     timeout: 120000,
+    onUploadProgress: onProgress ? event => {
+      if (event.total && Number.isFinite(event.total)) {
+        onProgress(Math.max(0, Math.min(100, Math.round(event.loaded / event.total * 100))));
+      }
+    } : undefined,
     // The shared interceptor removes Content-Type for FormData. Native XHR needs
     // the multipart type restored before Axios applies its POST defaults.
     ...(Platform.OS !== 'web' ? {

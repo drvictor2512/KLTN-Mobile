@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Building2, CalendarDays, ChevronLeft, CloudUpload, FileText, Save } from 'lucide-react-native';
+import { Building2, CalendarDays, ChevronLeft, FileText, Save } from 'lucide-react-native';
 
 import { Field, Screen, SecondaryButton, SelectField } from '@/components/contracthub/ui';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -11,6 +11,8 @@ import { ContractApiState } from '@/components/contracthub/contract-api-state';
 import { useAuth } from '@/lib/auth/auth-context';
 import { getInitials } from '@/lib/auth/user-display';
 import { goBack, replace } from '@/lib/navigate';
+import { ContractCreationSteps } from '@/components/contracts/contract-creation-steps';
+import Toast from 'react-native-toast-message';
 
 function GroupHeader({ icon: Icon, title, description }: { icon: typeof FileText; title: string; description: string }) {
   return (
@@ -98,6 +100,7 @@ export default function CreateContractScreen() {
           ...(startDate ? { effectiveDate: startDate } : {}),
           ...(endDate ? { expiryDate: endDate } : {}),
         });
+        Toast.show({ type: 'success', text1: 'Đã lưu bản nháp. Tiếp tục tải tài liệu.' });
         replace('/contracts/' + created.id + '/versions/new');
       }
     } catch (cause) { setError(errorMessage(cause)); }
@@ -111,7 +114,7 @@ export default function CreateContractScreen() {
     <Screen
       header={
         <View className="flex-row items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5">
-          <Pressable onPress={() => goBack(cancelTo)} className="flex-row items-center py-1 active:opacity-70">
+          <Pressable onPress={() => { if (!savingRef.current) goBack(cancelTo); }} className="flex-row items-center py-1 active:opacity-70">
             <ChevronLeft size={16} color="#475569" />
             <Text className="ml-1 text-xs font-medium text-slate-600">Danh sách</Text>
           </Pressable>
@@ -128,7 +131,7 @@ export default function CreateContractScreen() {
       }
       footer={
         <View className="flex-row items-center gap-2.5 border-t border-slate-200 bg-white px-4 py-3">
-          <SecondaryButton label="Huỷ" onPress={() => goBack(cancelTo)} className="w-24 px-0" />
+          <SecondaryButton label="Huỷ" onPress={() => { if (!savingRef.current) goBack(cancelTo); }} className="w-24 px-0" />
           <Pressable
             disabled={saving}
             onPress={() => void submit()}
@@ -148,26 +151,7 @@ export default function CreateContractScreen() {
         </Text>
       </View>
 
-      {!editing ? <View className="flex-row gap-2">
-        <View className="flex-1 flex-row items-center gap-2.5 rounded-xl border-2 border-brand-500 bg-brand-50 p-2.5 shadow-sm">
-          <View className="h-7 w-7 items-center justify-center rounded-lg bg-brand-100">
-            <FileText size={16} color="#1b6bf2" />
-          </View>
-          <View className="flex-1">
-            <Text className="text-[10px] font-medium uppercase tracking-wider text-brand-500">Bước 1/2</Text>
-            <Text numberOfLines={1} className="text-xs font-semibold text-slate-900">Thông tin</Text>
-          </View>
-        </View>
-        <View className="flex-1 flex-row items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-2.5 opacity-65">
-          <View className="h-7 w-7 items-center justify-center rounded-lg bg-slate-100">
-            <CloudUpload size={16} color="#64748b" />
-          </View>
-          <View className="flex-1">
-            <Text className="text-[10px] font-medium uppercase tracking-wider text-slate-500">Bước 2/2</Text>
-            <Text numberOfLines={1} className="text-xs font-semibold text-slate-600">Tải tài liệu</Text>
-          </View>
-        </View>
-      </View> : null}
+      {!editing ? <ContractCreationSteps currentStep={1} /> : null}
       {error ? <Text className="text-xs text-rose-600">{error}</Text> : null}
       {partnerError ? <Text className="text-xs text-rose-600">{partnerError}</Text> : null}
 
