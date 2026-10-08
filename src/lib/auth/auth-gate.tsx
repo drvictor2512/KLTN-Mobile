@@ -1,4 +1,4 @@
-import { useEffect, type PropsWithChildren } from 'react';
+﻿import { useEffect, type PropsWithChildren } from 'react';
 import { useRouter, useSegments } from 'expo-router';
 
 import { useAuth } from './auth-context';
@@ -33,5 +33,9 @@ export function AuthGate({ children }: PropsWithChildren) {
     }
   }, [status, segments, router]);
 
+  // Do not mount protected screens (and their API effects) before redirecting.
+  if (segments[0] === '(tabs)' && status !== 'authenticated') return null;
+
   return <>{children}</>;
 }
+

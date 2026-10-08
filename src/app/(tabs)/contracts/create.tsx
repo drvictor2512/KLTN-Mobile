@@ -1,9 +1,15 @@
-import { useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Building2, CalendarDays, ChevronLeft, CloudUpload, FileText, Save } from 'lucide-react-native';
 
 import { Field, Screen, SecondaryButton, SelectField } from '@/components/contracthub/ui';
-import { currentUser, partnerOptions } from '@/data/mock';
+import { useLocalSearchParams } from 'expo-router';
+import { createContract, getContract, listContractPartners, updateContract } from '@/lib/contracts/api';
+import type { Partner, UpdateContractPayload } from '@/lib/contracts/types';
+import { useContractResource, errorMessage } from '@/lib/contracts/use-contract-resource';
+import { ContractApiState } from '@/components/contracthub/contract-api-state';
+import { useAuth } from '@/lib/auth/auth-context';
+import { getInitials } from '@/lib/auth/user-display';
 import { goBack, replace } from '@/lib/navigate';
 
 function GroupHeader({ icon: Icon, title, description }: { icon: typeof FileText; title: string; description: string }) {
@@ -23,17 +29,86 @@ function GroupHeader({ icon: Icon, title, description }: { icon: typeof FileText
 const inputClass = 'rounded-lg py-2 font-medium';
 
 export default function CreateContractScreen() {
-  const [code, setCode] = useState('CTR-2026-001');
-  const [partner, setPartner] = useState(partnerOptions[0]);
+  const [code, setCode] = useState('');
+  const [partner, setPartner] = useState('Chưa chọn');
   const [name, setName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { user } = useAuth();
+  const editing = Boolean(id);
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [partnerError, setPartnerError] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const resource = useContractResource(useCallback(() => id ? getContract(id) : Promise.resolve(null), [id]));
+  useEffect(() => {
+    let active = true;
+    void listContractPartners().then(values => { if (active) setPartners(values); })
+      .catch(cause => { if (active) setPartnerError(errorMessage(cause)); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    const contract = resource.data;
+    if (!contract) return;
+    setCode(contract.code); setName(contract.title);
+    setStartDate(contract.effectiveDate?.slice(0, 10) ?? '');
+    setEndDate(contract.expiryDate?.slice(0, 10) ?? '');
+    setPartner(contract.partner ? contract.partner.name + ' · ' + contract.partner.id : 'Chưa chọn');
+  }, [resource.data]);
+  const partnerItems = resource.data?.partner && !partners.some(item => item.id === resource.data?.partnerId)
+    ? [resource.data.partner, ...partners] : partners;
+  const partnerOptions = ['Chưa chọn', ...partnerItems.map(item => item.name + ' · ' + item.id)];
+  const cancelTo = id ? '/contracts/' + id : '/contracts';
+  const submit = async () => {
+    if (savingRef.current) return;
+    setError('');
+    const title = name.trim(), normalizedCode = code.trim().toUpperCase();
+    if (!normalizedCode || normalizedCode.length > 100 || title.length < 2 || title.length > 500) {
+      setError('Mã hợp đồng bắt buộc, tối đa 100 ký tự; tên từ 2 đến 500 ký tự.'); return;
+    }
+    for (const value of [startDate, endDate]) {
+      if (value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value)) {
+        setError('Ngày phải hợp lệ và có định dạng YYYY-MM-DD.'); return;
+      }
+    }
+    if (startDate && endDate && endDate < startDate) { setError('Ngày hết hạn phải từ ngày hiệu lực trở đi.'); return; }
+    savingRef.current = true; setSaving(true);
+    const partnerId = partnerItems.find(item => item.name + ' · ' + item.id === partner)?.id;
+    try {
+      if (editing && resource.data) {
+        const current = resource.data;
+        if (current.status !== 'DRAFT') throw new Error('Chỉ có thể sửa hợp đồng bản nháp.');
+        const payload: UpdateContractPayload = {};
+        if (title !== current.title) payload.title = title;
+        if ((partnerId ?? null) !== current.partnerId) payload.partnerId = partnerId ?? null;
+        if (startDate !== (current.effectiveDate?.slice(0, 10) ?? '')) payload.effectiveDate = startDate || null;
+        if (endDate !== (current.expiryDate?.slice(0, 10) ?? '')) payload.expiryDate = endDate || null;
+        if (!Object.keys(payload).length) { setError('Không có thông tin nào thay đổi.'); return; }
+        await updateContract(current.id, payload);
+        replace('/contracts/' + current.id);
+      } else {
+        const created = await createContract({
+          code: normalizedCode, title,
+          ...(partnerId ? { partnerId } : {}),
+          ...(startDate ? { effectiveDate: startDate } : {}),
+          ...(endDate ? { expiryDate: endDate } : {}),
+        });
+        replace('/contracts/' + created.id + '/versions/new');
+      }
+    } catch (cause) { setError(errorMessage(cause)); }
+    finally { savingRef.current = false; setSaving(false); }
+  };
+  if (editing && !resource.data) return <ContractApiState error={resource.error} retry={resource.retry} fallback={cancelTo} />;
+  if (editing && resource.data?.status !== 'DRAFT') return <ContractApiState error="Chỉ có thể sửa hợp đồng bản nháp." retry={resource.retry} fallback={cancelTo} />;
+
 
   return (
     <Screen
       header={
         <View className="flex-row items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5">
-          <Pressable onPress={() => goBack('/contracts')} className="flex-row items-center py-1 active:opacity-70">
+          <Pressable onPress={() => goBack(cancelTo)} className="flex-row items-center py-1 active:opacity-70">
             <ChevronLeft size={16} color="#475569" />
             <Text className="ml-1 text-xs font-medium text-slate-600">Danh sách</Text>
           </Pressable>
@@ -44,32 +119,33 @@ export default function CreateContractScreen() {
             <Text className="text-xs font-semibold tracking-tight text-slate-900">ContractHub</Text>
           </View>
           <View className="h-7 w-7 items-center justify-center rounded-full bg-brand shadow-sm">
-            <Text className="text-xs font-semibold text-white">{currentUser.initials}</Text>
+            <Text className="text-xs font-semibold text-white">{getInitials(user?.fullName ?? '')}</Text>
           </View>
         </View>
       }
       footer={
         <View className="flex-row items-center gap-2.5 border-t border-slate-200 bg-white px-4 py-3">
-          <SecondaryButton label="Huỷ" onPress={() => goBack('/contracts')} className="w-24 px-0" />
+          <SecondaryButton label="Huỷ" onPress={() => goBack(cancelTo)} className="w-24 px-0" />
           <Pressable
-            onPress={() => replace('/contracts/mx-xehonda/versions')}
+            disabled={saving}
+            onPress={() => void submit()}
             className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2.5 shadow-sm active:opacity-80">
             <Save size={14} color="#fff" />
             <Text numberOfLines={1} className="text-xs font-semibold text-white">
-              Lưu bản nháp và tiếp tục
+              {saving ? 'Đang lưu...' : editing ? 'Lưu thay đổi' : 'Lưu bản nháp và tiếp tục'}
             </Text>
           </Pressable>
         </View>
       }
       contentClassName="px-4 py-4 gap-4">
       <View>
-        <Text className="text-xl font-bold tracking-tight text-slate-900">Tạo hợp đồng</Text>
+        <Text className="text-xl font-bold tracking-tight text-slate-900">{editing ? 'Chỉnh sửa hợp đồng' : 'Tạo hợp đồng'}</Text>
         <Text className="mt-1 text-[12.5px] leading-snug text-slate-500">
           Hoàn tất hai bước để tạo hợp đồng có tài liệu: nhập thông tin, rồi tải file lên.
         </Text>
       </View>
 
-      <View className="flex-row gap-2">
+      {!editing ? <View className="flex-row gap-2">
         <View className="flex-1 flex-row items-center gap-2.5 rounded-xl border-2 border-brand-500 bg-brand-50 p-2.5 shadow-sm">
           <View className="h-7 w-7 items-center justify-center rounded-lg bg-brand-100">
             <FileText size={16} color="#1b6bf2" />
@@ -88,7 +164,9 @@ export default function CreateContractScreen() {
             <Text numberOfLines={1} className="text-xs font-semibold text-slate-600">Tải tài liệu</Text>
           </View>
         </View>
-      </View>
+      </View> : null}
+      {error ? <Text className="text-xs text-rose-600">{error}</Text> : null}
+      {partnerError ? <Text className="text-xs text-rose-600">{partnerError}</Text> : null}
 
       <View className="gap-4 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm">
         <View className="border-b border-slate-100 pb-3">
@@ -106,6 +184,7 @@ export default function CreateContractScreen() {
           />
           <Field
             label="Mã hợp đồng"
+            readOnly={editing || saving}
             value={code}
             onChangeText={(text) => setCode(text.toUpperCase())}
             autoCapitalize="characters"
@@ -136,7 +215,7 @@ export default function CreateContractScreen() {
             label="Ngày hiệu lực"
             value={startDate}
             onChangeText={setStartDate}
-            placeholder="mm/dd/yyyy"
+            placeholder="YYYY-MM-DD"
             hint="Không bắt buộc"
             inputClassName={inputClass}
             right={<CalendarDays size={14} color="#94a3b8" />}
@@ -145,7 +224,7 @@ export default function CreateContractScreen() {
             label="Ngày hết hạn"
             value={endDate}
             onChangeText={setEndDate}
-            placeholder="mm/dd/yyyy"
+            placeholder="YYYY-MM-DD"
             hint="Không bắt buộc"
             inputClassName={inputClass}
             right={<CalendarDays size={14} color="#94a3b8" />}
@@ -155,3 +234,4 @@ export default function CreateContractScreen() {
     </Screen>
   );
 }
+

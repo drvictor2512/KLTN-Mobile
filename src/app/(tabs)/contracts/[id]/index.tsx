@@ -1,20 +1,32 @@
+﻿import { useCallback, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { ArrowRight, CalendarDays, ChevronRight, Clock, Copy, FileText, Link2, Pencil, Plus, SquarePen, Trash2, Users } from 'lucide-react-native';
 
 import { BackBar, ContractTabs } from '@/components/contracthub/headers';
 import { Card, Screen, SecondaryButton, StatusBadge } from '@/components/contracthub/ui';
-import { findContract } from '@/data/mock';
-import { goBack, navigate } from '@/lib/navigate';
+import { getContract, deleteContract } from '@/lib/contracts/api';
+import { useContractResource, errorMessage } from '@/lib/contracts/use-contract-resource';
+import { ContractApiState } from '@/components/contracthub/contract-api-state';
+import { replace, navigate } from '@/lib/navigate';
 
 export default function ContractDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const contract = findContract(id);
+  const resource = useContractResource(useCallback(() => getContract(id), [id]));
+  const [deleting, setDeleting] = useState(false);
+  if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} />;
+  const contract = resource.data;
+  const isDraft = contract.status === 'DRAFT';
 
-  const confirmDelete = () =>
-    Alert.alert('Xoá hợp đồng', `Bạn có chắc muốn xoá ${contract.name}?`, [
+  const confirmDelete = () => !deleting && isDraft &&
+    Alert.alert('Xoá hợp đồng', `Bạn có chắc muốn xoá ${contract.title}?`, [
       { text: 'Huỷ', style: 'cancel' },
-      { text: 'Xoá', style: 'destructive', onPress: () => goBack('/contracts') },
+      { text: 'Xoá', style: 'destructive', onPress: () => {
+        setDeleting(true);
+        void deleteContract(id).then(() => replace('/contracts'))
+          .catch(error => Alert.alert('Không thể xoá', errorMessage(error)))
+          .finally(() => setDeleting(false));
+      } },
     ]);
 
   return (
@@ -25,41 +37,41 @@ export default function ContractDetailScreen() {
             <BackBar
               label="Danh sách hợp đồng"
               fallback="/contracts"
-              right={
+              right={isDraft ?
                 <View className="flex-row items-center gap-1.5">
-                  <Pressable accessibilityLabel="Chỉnh sửa" className="rounded-lg p-2 active:bg-slate-200">
+                  <Pressable onPress={() => navigate(`/contracts/${id}/edit`)} accessibilityLabel="Chỉnh sửa" className="rounded-lg p-2 active:bg-slate-200">
                     <SquarePen size={16} color="#475569" />
                   </Pressable>
                   <Pressable accessibilityLabel="Xoá hợp đồng" onPress={confirmDelete} className="rounded-lg p-2 active:bg-rose-100">
                     <Trash2 size={16} color="#e11d48" />
                   </Pressable>
-                </View>
+                </View> : null
               }
             />
             <View className="mt-2.5">
               <View className="flex-row items-center gap-2">
-                <Text className="shrink text-xl font-bold leading-snug tracking-tight text-slate-900">{contract.name}</Text>
+                <Text className="shrink text-xl font-bold leading-snug tracking-tight text-slate-900">{contract.title}</Text>
                 <StatusBadge status={contract.status} />
               </View>
               <Text className="mt-1 text-xs text-slate-500">
-                Mã {contract.code} • Cập nhật {contract.updatedAt}
+                Mã {contract.code} • Cập nhật {contract.updatedAt ? new Date(contract.updatedAt).toLocaleDateString('vi-VN') : '—'}
               </Text>
             </View>
-            <View className="mt-3 flex-row items-center gap-2">
+            {isDraft ? <View className="mt-3 flex-row items-center gap-2">
               <SecondaryButton
                 label="Thêm phiên bản"
                 icon={Plus}
-                onPress={() => navigate(`/contracts/${contract.id}/versions`)}
+                onPress={() => navigate(`/contracts/${contract.id}/versions/new`)}
                 className="flex-1 rounded-lg px-3 py-2"
               />
-              <SecondaryButton label="Chỉnh sửa" icon={Pencil} className="rounded-lg px-3 py-2" />
-            </View>
+              <SecondaryButton label="Chỉnh sửa" onPress={() => navigate(`/contracts/${id}/edit`)} icon={Pencil} className="rounded-lg px-3 py-2" />
+            </View> : null}
           </View>
           <ContractTabs active="overview" contractId={contract.id} />
         </View>
       }
       contentClassName="p-4 gap-4 pb-8">
-      <View className="overflow-hidden rounded-2xl border border-blue-100 bg-white p-4 shadow-sm">
+      {isDraft ? <View className="overflow-hidden rounded-2xl border border-blue-100 bg-white p-4 shadow-sm">
         <View className="flex-row items-start gap-3">
           <View className="h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
             <Link2 size={20} color="#0052cc" />
@@ -67,17 +79,17 @@ export default function ContractDetailScreen() {
           <View className="flex-1">
             <Text className="text-sm font-semibold text-slate-900">Chuẩn bị quy trình ký</Text>
             <Text className="mt-1 text-xs leading-relaxed text-slate-600">
-              Tài liệu đã sẵn sàng. Tiếp tục thêm người ký và kiểm tra điều kiện trước khi bắt đầu.
+              {contract.versionCount ? 'Tài liệu đã sẵn sàng. Tiếp tục thiết lập người ký.' : 'Tải tài liệu đầu tiên để tiếp tục.'}
             </Text>
           </View>
         </View>
         <Pressable
-          onPress={() => navigate(`/contracts/${contract.id}/signers`)}
+          onPress={() => navigate(`/contracts/${contract.id}/${contract.versionCount ? "signers" : "versions/new"}`)}
           className="mt-3.5 flex-row items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 shadow shadow-blue-500/20 active:opacity-80">
-          <Text className="text-xs font-semibold text-white">Thiết lập người ký</Text>
+          <Text className="text-xs font-semibold text-white">{contract.versionCount ? 'Thiết lập người ký' : 'Tải tài liệu'}</Text>
           <ArrowRight size={16} color="#fff" />
         </Pressable>
-      </View>
+      </View> : null}
 
       <Card>
         <Text className="text-sm font-bold text-slate-900">Tổng quan hợp đồng</Text>
@@ -89,7 +101,7 @@ export default function ContractDetailScreen() {
             </View>
             <View>
               <Text className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Đối tác</Text>
-              <Text className="mt-0.5 text-xs font-semibold text-slate-700">Chưa chọn đối tác</Text>
+              <Text className="mt-0.5 text-xs font-semibold text-slate-700">{contract.partner?.name ?? 'Chưa chọn đối tác'}</Text>
             </View>
           </View>
           <View className="flex-row items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/80 p-3">
@@ -98,7 +110,7 @@ export default function ContractDetailScreen() {
             </View>
             <View>
               <Text className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Ngày hiệu lực</Text>
-              <Text className="mt-0.5 text-xs font-semibold text-slate-900">{contract.startDate}</Text>
+              <Text className="mt-0.5 text-xs font-semibold text-slate-900">{contract.effectiveDate ? new Date(contract.effectiveDate).toLocaleDateString('vi-VN') : '—'}</Text>
             </View>
           </View>
           <View className="flex-row gap-2.5">
@@ -107,14 +119,14 @@ export default function ContractDetailScreen() {
                 <Clock size={14} color="#64748b" />
                 <Text className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Ngày hết hạn</Text>
               </View>
-              <Text className="text-xs font-semibold text-slate-900">{contract.endDate}</Text>
+              <Text className="text-xs font-semibold text-slate-900">{contract.expiryDate ? new Date(contract.expiryDate).toLocaleDateString('vi-VN') : '—'}</Text>
             </View>
             <View className="flex-1 rounded-xl border border-slate-100 bg-slate-50/80 p-3">
               <View className="mb-1 flex-row items-center gap-1.5">
                 <Plus size={14} color="#64748b" />
                 <Text className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Ngày tạo</Text>
               </View>
-              <Text className="text-xs font-semibold text-slate-900">{contract.createdAt}</Text>
+              <Text className="text-xs font-semibold text-slate-900">{contract.createdAt ? new Date(contract.createdAt).toLocaleDateString('vi-VN') : '—'}</Text>
             </View>
           </View>
         </View>
@@ -132,7 +144,7 @@ export default function ContractDetailScreen() {
                 <FileText size={16} color="#0052cc" />
               </View>
               <View>
-                <Text className="text-base font-bold leading-none text-slate-900">{contract.versions}</Text>
+                <Text className="text-base font-bold leading-none text-slate-900">{contract.versionCount}</Text>
                 <Text className="text-[11px] font-medium text-slate-500">Phiên bản</Text>
               </View>
             </View>
@@ -146,7 +158,7 @@ export default function ContractDetailScreen() {
                 <Copy size={16} color="#475569" />
               </View>
               <View>
-                <Text className="text-base font-bold leading-none text-slate-900">{contract.appendices}</Text>
+                <Text className="text-base font-bold leading-none text-slate-900">{contract.appendixCount}</Text>
                 <Text className="text-[11px] font-medium text-slate-500">Phụ lục</Text>
               </View>
             </View>
@@ -157,3 +169,4 @@ export default function ContractDetailScreen() {
     </Screen>
   );
 }
+

@@ -1,18 +1,22 @@
-import { useState } from 'react';
+﻿import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Check, ChevronLeft, Info, Send, UserPlus } from 'lucide-react-native';
 
 import { ContractTabs } from '@/components/contracthub/headers';
 import { Field, Screen, StatusBadge } from '@/components/contracthub/ui';
-import { currentUser, findContract } from '@/data/mock';
+import { useAuth } from '@/lib/auth/auth-context';
+import { getContract } from '@/lib/contracts/api';
+import { useContractResource } from '@/lib/contracts/use-contract-resource';
+import { ContractApiState } from '@/components/contracthub/contract-api-state';
 import { goBack } from '@/lib/navigate';
 
 type Signer = { name: string; email: string; role: string };
 
 export default function ContractSignersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const contract = findContract(id);
+  const resource = useContractResource(useCallback(() => getContract(id), [id]));
+  const { user } = useAuth();
   const [signers, setSigners] = useState<Signer[]>([]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -30,9 +34,12 @@ export default function ContractSignersScreen() {
   };
 
   const addSelf = () => {
-    if (signers.some((signer) => signer.email === currentUser.email)) return;
-    setSigners((prev) => [...prev, { name: currentUser.name, email: currentUser.email, role: '' }]);
+    if (!user || signers.some((signer) => signer.email === user.email)) return;
+    setSigners((prev) => [...prev, { name: user.fullName, email: user.email, role: '' }]);
   };
+
+  if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} />;
+  const contract = resource.data;
 
   return (
     <Screen
@@ -47,13 +54,13 @@ export default function ContractSignersScreen() {
               <View className="flex-1 pr-2">
                 <Text className="text-lg font-bold leading-snug tracking-tight text-slate-900">Người ký hợp đồng</Text>
                 <Text className="mt-0.5 text-xs text-slate-500">
-                  {contract.code} · {contract.name}
+                  {contract.code} · {contract.title}
                 </Text>
               </View>
               <StatusBadge status={contract.status} />
             </View>
           </View>
-          <ContractTabs active="signers" contractId={contract.id} variant="soft" />
+          <ContractTabs active="signers" contractId={id} variant="soft" />
         </View>
       }
       contentClassName="px-4 py-4 gap-4 pb-8">
@@ -176,3 +183,4 @@ export default function ContractSignersScreen() {
     </Screen>
   );
 }
+

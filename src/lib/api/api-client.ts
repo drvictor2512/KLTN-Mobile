@@ -1,11 +1,11 @@
-import axios, {
+﻿import axios, {
   AxiosHeaders,
   type AxiosError,
   type InternalAxiosRequestConfig,
 } from 'axios';
 
 import { env } from './env';
-import { normalizeApiError } from './api-error';
+import { ApiError, normalizeApiError } from './api-error';
 import { emitSessionExpired } from './session-events';
 import { tokenStorage, type TokenPair } from './token-storage';
 
@@ -93,10 +93,16 @@ function refreshTokens(): Promise<TokenPair> {
         refreshTokenExpiresAt: data.refreshTokenExpiresAt,
       };
 
+      // A logout or a new login may have happened while refresh was in flight.
+      const latestTokens = await tokenStorage.read();
+      if (latestTokens?.refreshToken !== currentTokens.refreshToken) {
+        throw new ApiError('Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.', { status: 401 });
+      }
       await tokenStorage.write(nextTokens);
       return nextTokens;
     } catch (error) {
-      await notifySessionExpired();
+      const latestTokens = await tokenStorage.read();
+      if (latestTokens?.refreshToken === currentTokens.refreshToken) await notifySessionExpired();
       throw normalizeApiError(error);
     }
   })().finally(() => {
@@ -112,7 +118,12 @@ function isPublicAuthRequest(config: InternalAxiosRequestConfig): boolean {
 }
 
 apiClient.interceptors.request.use(async (config) => {
+  if (isPublicAuthRequest(config)) return removeJsonContentTypeForFormData(config);
   const accessToken = (await tokenStorage.read())?.accessToken;
+  if (!accessToken) {
+    await notifySessionExpired();
+    throw new ApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', { status: 401 });
+  }
 
   if (accessToken) {
     config.headers = AxiosHeaders.from(config.headers);
@@ -143,7 +154,13 @@ apiClient.interceptors.response.use(
     config.hasRetriedAfterRefresh = true;
 
     try {
-      const tokens = await refreshTokens();
+      const currentTokens = await tokenStorage.read();
+      const failedAuthorization = AxiosHeaders.from(config.headers).get('Authorization');
+      // A late 401 from an older request can reuse the token already refreshed
+      // by another request instead of rotating the refresh token a second time.
+      const tokens = currentTokens && failedAuthorization !== `Bearer ${currentTokens.accessToken}`
+        ? currentTokens
+        : await refreshTokens();
       config.headers = AxiosHeaders.from(config.headers);
       config.headers.set('Authorization', `Bearer ${tokens.accessToken}`);
       return await apiClient(config);
@@ -157,3 +174,4 @@ unauthenticatedApiClient.interceptors.response.use(
   (response) => response,
   (error: unknown) => Promise.reject(normalizeApiError(error)),
 );
+

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { FileText, Plus } from 'lucide-react-native';
@@ -6,15 +6,21 @@ import { FileText, Plus } from 'lucide-react-native';
 import { Avatar } from '@/components/contracthub/brand';
 import { BackBar, ContractTabs } from '@/components/contracthub/headers';
 import { EmptyState, Screen, SearchField, SelectField } from '@/components/contracthub/ui';
-import { findContract } from '@/data/mock';
+import { statusLabels } from '@/lib/contracts/types';
+import { getContract } from '@/lib/contracts/api';
+import { useContractResource } from '@/lib/contracts/use-contract-resource';
+import { ContractApiState } from '@/components/contracthub/contract-api-state';
 
 const statusOptions = ['Tất cả trạng thái', 'Chờ ký', 'Đã ký', 'Bản nháp'];
 
 export default function ContractAppendixScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const contract = findContract(id);
+  const resource = useContractResource(useCallback(() => getContract(id), [id]));
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(statusOptions[0]);
+
+  if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} />;
+  const contract = resource.data;
 
   return (
     <Screen
@@ -30,11 +36,11 @@ export default function ContractAppendixScreen() {
               <View className="flex-1 pr-2">
                 <Text className="text-xl font-bold leading-tight text-gray-900">Phụ lục hợp đồng</Text>
                 <Text className="mt-0.5 text-[13px] text-gray-500">
-                  {contract.code} · {contract.name}
+                  {contract.code} · {contract.title}
                 </Text>
                 <View className="mt-1.5 self-start rounded bg-gray-100 px-2 py-0.5">
                   <Text className="text-[11px] font-medium text-gray-600">
-                    {contract.status === 'draft' ? 'Bản nháp' : 'Đã ký'}
+                    {statusLabels[contract.status]}
                   </Text>
                 </View>
               </View>
@@ -44,7 +50,7 @@ export default function ContractAppendixScreen() {
               </Pressable>
             </View>
           </View>
-          <ContractTabs active="appendix" contractId={contract.id} variant="soft" />
+          <ContractTabs active="appendix" contractId={id} variant="soft" />
         </View>
       }
       contentClassName="px-4 py-4 gap-4">
@@ -68,3 +74,4 @@ export default function ContractAppendixScreen() {
     </Screen>
   );
 }
+

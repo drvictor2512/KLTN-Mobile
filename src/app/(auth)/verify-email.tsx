@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import Toast from 'react-native-toast-message';
@@ -82,7 +82,7 @@ export default function VerifyEmailScreen() {
 
     try {
       const response = await verifyRegistration({ email, otp });
-      startSession(response);
+      await startSession(response);
       Toast.show({ type: 'success', text1: 'Email đã được xác minh. Chào mừng bạn đến với ContractHub.' });
       replace('/dashboard');
     } catch (error) {
@@ -223,3 +223,4 @@ export default function VerifyEmailScreen() {
     </View>
   );
 }
+

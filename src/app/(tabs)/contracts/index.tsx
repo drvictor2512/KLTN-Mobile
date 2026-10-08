@@ -1,16 +1,16 @@
-import { useMemo, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Eye, FileText, Plus, SquarePen, Trash2 } from 'lucide-react-native';
 
 import { MainHeader } from '@/components/contracthub/headers';
 import { EmptyState, PageTitle, Screen, SearchField, SelectField, StatusBadge } from '@/components/contracthub/ui';
-import { contracts, type Contract } from '@/data/mock';
+import { listContracts, listContractPartners, deleteContract } from '@/lib/contracts/api';
+import { statusLabels, type Contract, type ContractStatus, type Partner } from '@/lib/contracts/types';
+import { useContractResource, errorMessage } from '@/lib/contracts/use-contract-resource';
 import { navigate } from '@/lib/navigate';
 
-const statusOptions = ['Tất cả trạng thái', 'Bản nháp', 'Chờ ký', 'Đã ký', 'Đã hoàn thành'];
-const partnerOptions = ['Tất cả đối tác', 'Chưa chọn', 'Công ty TNHH A', 'Tập đoàn B'];
-
-const statusLabel: Record<Contract['status'], string> = { draft: 'Bản nháp', signed: 'Đã ký' };
+const statuses: ContractStatus[] = ['DRAFT', 'PENDING_SIGNATURE', 'PARTIALLY_SIGNED', 'SIGNED'];
+const statusOptions = ['Tất cả trạng thái', ...statuses.map(value => statusLabels[value])];
 
 function InfoCell({ label, value }: { label: string; value: string }) {
   return (
@@ -22,21 +22,21 @@ function InfoCell({ label, value }: { label: string; value: string }) {
 }
 
 function ContractCard({ contract, onDelete }: { contract: Contract; onDelete: () => void }) {
-  const isDraft = contract.status === 'draft';
+  const isDraft = contract.status === 'DRAFT';
   return (
     <View className="gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
       <View className="flex-row items-start justify-between">
         <View className="flex-1 gap-0.5 pr-2">
           <Text className="text-[11px] font-bold text-blue-600">{contract.code}</Text>
-          <Text className="text-sm font-semibold leading-tight text-slate-900">{contract.name}</Text>
+          <Text className="text-sm font-semibold leading-tight text-slate-900">{contract.title}</Text>
         </View>
         <StatusBadge status={contract.status} />
       </View>
       <View className="flex-row flex-wrap rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 pb-1">
-        <InfoCell label="Đối tác" value={contract.partner} />
-        <InfoCell label="Cập nhật" value={contract.updatedAt} />
-        <InfoCell label="Hiệu lực" value={contract.startDate} />
-        <InfoCell label="Hết hạn" value={contract.endDate} />
+        <InfoCell label="Đối tác" value={contract.partner?.name ?? 'Chưa chọn'} />
+        <InfoCell label="Cập nhật" value={contract.updatedAt ? new Date(contract.updatedAt).toLocaleDateString('vi-VN') : '—'} />
+        <InfoCell label="Hiệu lực" value={contract.effectiveDate ? new Date(contract.effectiveDate).toLocaleDateString('vi-VN') : '—'} />
+        <InfoCell label="Hết hạn" value={contract.expiryDate ? new Date(contract.expiryDate).toLocaleDateString('vi-VN') : '—'} />
       </View>
       <View className={`flex-row items-center pt-1 ${isDraft ? 'justify-between' : 'justify-end'}`}>
         <Pressable
@@ -47,7 +47,7 @@ function ContractCard({ contract, onDelete }: { contract: Contract; onDelete: ()
         </Pressable>
         {isDraft ? (
           <View className="flex-row items-center gap-2">
-            <Pressable onPress={() => navigate(`/contracts/${contract.id}`)} className="rounded-md p-1.5 active:bg-slate-50">
+            <Pressable onPress={() => navigate(`/contracts/${contract.id}/edit`)} className="rounded-md p-1.5 active:bg-slate-50">
               <SquarePen size={16} color="#94a3b8" />
             </Pressable>
             <Pressable onPress={onDelete} className="rounded-md p-1.5 active:bg-slate-50">
@@ -61,28 +61,41 @@ function ContractCard({ contract, onDelete }: { contract: Contract; onDelete: ()
 }
 
 export default function ContractsScreen() {
-  const [items, setItems] = useState(contracts);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(statusOptions[0]);
-  const [partner, setPartner] = useState(partnerOptions[0]);
-
-  const filtered = useMemo(
-    () =>
-      items.filter((item) => {
-        const text = `${item.code} ${item.name}`.toLowerCase();
-        const matchQuery = text.includes(query.trim().toLowerCase());
-        const matchStatus = status === statusOptions[0] || statusLabel[item.status] === status;
-        const matchPartner = partner === partnerOptions[0] || item.partner === partner;
-        return matchQuery && matchStatus && matchPartner;
-      }),
-    [items, query, status, partner],
-  );
-
-  const confirmDelete = (contract: Contract) =>
-    Alert.alert('Xoá hợp đồng', `Bạn có chắc muốn xoá ${contract.name}?`, [
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [partner, setPartner] = useState('Tất cả đối tác');
+  const [partnerError, setPartnerError] = useState('');
+  const [page, setPage] = useState(1);
+  const [deleting, setDeleting] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void listContractPartners().then(values => { if (active) setPartners(values); })
+      .catch(error => { if (active) setPartnerError(errorMessage(error)); });
+    return () => { active = false; };
+  }, []);
+  const partnerOptions = ['Tất cả đối tác', ...partners.map(item => item.name + ' · ' + item.id)];
+  const load = useCallback(() => listContracts({
+    page, limit: 10, search: query.trim() || undefined,
+    status: statuses.find(value => statusLabels[value] === status),
+    partnerId: partners.find(item => item.name + ' · ' + item.id === partner)?.id,
+  }), [page, query, status, partner, partners]);
+  const resource = useContractResource(load);
+  const filtered = resource.data?.data ?? [];
+  const confirmDelete = (contract: Contract) => {
+    if (deleting) return;
+    Alert.alert('Xoá hợp đồng', 'Bạn có chắc muốn xoá ' + contract.title + '?', [
       { text: 'Huỷ', style: 'cancel' },
-      { text: 'Xoá', style: 'destructive', onPress: () => setItems((prev) => prev.filter((item) => item.id !== contract.id)) },
+      { text: 'Xoá', style: 'destructive', onPress: () => {
+        setDeleting(true);
+        void deleteContract(contract.id).then(() => {
+          if (filtered.length === 1 && page > 1) setPage(page - 1);
+          else resource.retry();
+        }).catch(error => Alert.alert('Không thể xoá', errorMessage(error)))
+          .finally(() => setDeleting(false));
+      } },
     ]);
+  };
 
   return (
     <Screen header={<MainHeader variant="contracts" />} contentClassName="px-4 pt-4 pb-6 gap-4">
@@ -93,15 +106,15 @@ export default function ContractsScreen() {
       />
 
       <View className="gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <SearchField placeholder="Tìm theo mã hoặc tên hợp đồng..." value={query} onChangeText={setQuery} />
+        <SearchField placeholder="Tìm theo mã hoặc tên hợp đồng..." value={query} onChangeText={value => { setQuery(value); setPage(1); }} />
         <View className="flex-row gap-2">
-          <SelectField compact className="flex-1" options={statusOptions} value={status} onChange={setStatus} />
-          <SelectField compact className="flex-1" options={partnerOptions} value={partner} onChange={setPartner} />
+          <SelectField compact className="flex-1" options={statusOptions} value={status} onChange={value => { setStatus(value); setPage(1); }} />
+          <SelectField compact className="flex-1" options={partnerOptions} value={partner} onChange={value => { setPartner(value); setPage(1); }} />
         </View>
         {filtered.length > 0 ? (
           <View className="flex-row items-center justify-between border-t border-slate-100 pt-2">
             <Text className="text-[11px] text-slate-500">Kết quả lọc:</Text>
-            <Text className="text-[11px] font-semibold text-slate-700">{filtered.length} hợp đồng</Text>
+            <Text className="text-[11px] font-semibold text-slate-700">{resource.data?.total ?? 0} hợp đồng</Text>
           </View>
         ) : (
           <View className="items-end pt-1">
@@ -110,7 +123,10 @@ export default function ContractsScreen() {
         )}
       </View>
 
-      {filtered.length > 0 ? (
+      {partnerError ? <Text className="text-xs text-rose-600">{partnerError}</Text> : null}
+      {resource.loading ? <Text className="text-xs text-slate-500">Đang tải...</Text> : resource.error ? (
+        <Pressable onPress={resource.retry}><Text className="text-xs text-rose-600">{resource.error} · Thử lại</Text></Pressable>
+      ) : filtered.length > 0 ? (
         <View className="gap-3">
           {filtered.map((contract) => (
             <ContractCard key={contract.id} contract={contract} onDelete={() => confirmDelete(contract)} />
@@ -126,6 +142,12 @@ export default function ContractsScreen() {
           onAction={() => navigate('/contracts/create')}
         />
       )}
+      {resource.data && resource.data.totalPages > 1 ? <View className="flex-row items-center justify-between">
+        <Pressable disabled={page <= 1 || resource.loading} onPress={() => setPage(page - 1)}><Text>Trang trước</Text></Pressable>
+        <Text>{page}/{resource.data.totalPages}</Text>
+        <Pressable disabled={page >= resource.data.totalPages || resource.loading} onPress={() => setPage(page + 1)}><Text>Trang sau</Text></Pressable>
+      </View> : null}
     </Screen>
   );
 }
+

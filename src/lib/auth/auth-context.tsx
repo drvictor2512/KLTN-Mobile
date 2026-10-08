@@ -1,4 +1,4 @@
-import {
+﻿import {
   createContext,
   useCallback,
   useContext,
@@ -19,8 +19,8 @@ export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'erro
 export interface AuthContextValue {
   status: AuthStatus;
   user: CurrentUser | null;
-  startSession: (response: AuthResponse) => void;
-  endSession: () => void;
+  startSession: (response: AuthResponse) => Promise<void>;
+  endSession: () => Promise<void>;
   retrySession: () => Promise<void>;
 }
 
@@ -60,16 +60,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await loadCurrentUser();
   }, [loadCurrentUser]);
 
-  const endSession = useCallback(() => {
-    void tokenStorage.clear();
+  const endSession = useCallback(async () => {
+    await tokenStorage.clear();
     setUser(null);
     setStatus('unauthenticated');
   }, []);
 
   useEffect(() => onSessionExpired(endSession), [endSession]);
 
-  const startSession = useCallback((response: AuthResponse) => {
-    void tokenStorage.write({
+  const startSession = useCallback(async (response: AuthResponse) => {
+    await tokenStorage.write({
       accessToken: response.accessToken,
       refreshToken: response.refreshToken,
       accessTokenExpiresAt: response.accessTokenExpiresAt,
@@ -102,3 +102,4 @@ export function useAuth(): AuthContextValue {
 
   return context;
 }
+

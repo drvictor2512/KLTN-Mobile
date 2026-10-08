@@ -1,3 +1,4 @@
+﻿import { statusLabels, type ContractStatus } from '@/lib/contracts/types';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -87,12 +88,12 @@ const badgeTone = {
   signed: 'border-emerald-200 bg-emerald-50 text-emerald-700',
 };
 
-export function StatusBadge({ status, size = 'md' }: { status: 'draft' | 'signed'; size?: 'sm' | 'md' }) {
-  const [border, bg, text] = badgeTone[status].split(' ');
+export function StatusBadge({ status, size = 'md' }: { status: 'draft' | 'signed' | ContractStatus; size?: 'sm' | 'md' }) {
+  const [border, bg, text] = badgeTone[status === 'signed' || status === 'SIGNED' || status === 'ACTIVE' ? 'signed' : 'draft'].split(' ');
   return (
     <View className={`self-start rounded-full border px-2 py-0.5 ${border} ${bg}`}>
       <Text className={`font-medium ${text} ${size === 'sm' ? 'text-[11px]' : 'text-[11px]'}`}>
-        {status === 'draft' ? 'Bản nháp' : 'Đã ký'}
+        {status === 'draft' ? 'Bản nháp' : status === 'signed' ? 'Đã ký' : statusLabels[status]}
       </Text>
     </View>
   );
@@ -332,3 +333,4 @@ export function IconTile({
     </View>
   );
 }
+

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -83,7 +83,7 @@ export default function LoginScreen() {
         password: parsed.data.password,
       });
 
-      startSession(response);
+      await startSession(response);
       replace('/dashboard');
     } catch (error) {
       if (
@@ -314,3 +314,4 @@ export default function LoginScreen() {
     </KeyboardAvoidingView>
   );
 }
+

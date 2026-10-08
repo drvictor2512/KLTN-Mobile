@@ -1,7 +1,7 @@
-import { useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  Modal,
   Pressable,
   Text,
   View,
@@ -96,6 +96,8 @@ export default function ProfileScreen() {
   );
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutConfirmation, setLogoutConfirmation] = useState(false);
+  const logoutInProgress = useRef(false);
 
   const displayName = user?.fullName ?? '';
   const email = user?.email ?? '';
@@ -114,6 +116,9 @@ export default function ProfileScreen() {
     : '';
 
   const performLogout = async () => {
+    if (logoutInProgress.current) return;
+    logoutInProgress.current = true;
+    setLogoutConfirmation(false);
     setIsLoggingOut(true);
 
     try {
@@ -127,28 +132,16 @@ export default function ProfileScreen() {
         ),
       });
     } finally {
-      endSession();
+      await endSession();
+      logoutInProgress.current = false;
       setIsLoggingOut(false);
       replace('/login');
     }
   };
 
-  const confirmLogout = () =>
-    Alert.alert(
-      'Đăng xuất',
-      'Bạn có chắc chắn muốn đăng xuất?',
-      [
-        {
-          text: 'Huỷ',
-          style: 'cancel',
-        },
-        {
-          text: 'Đăng xuất',
-          style: 'destructive',
-          onPress: () => void performLogout(),
-        },
-      ],
-    );
+  const confirmLogout = () => {
+    if (!logoutInProgress.current) setLogoutConfirmation(true);
+  };
 
   return (
     <Screen
@@ -187,6 +180,26 @@ export default function ProfileScreen() {
       }
       contentClassName="px-4 py-5 gap-4"
     >
+      <Modal
+        visible={logoutConfirmation}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLogoutConfirmation(false)}>
+        <View className="flex-1 items-center justify-center bg-black/40 px-6">
+          <View accessibilityViewIsModal className="w-full max-w-sm gap-4 rounded-2xl bg-white p-5">
+            <Text className="text-base font-bold text-slate-900">Đăng xuất</Text>
+            <Text className="text-sm text-slate-600">Bạn có chắc chắn muốn đăng xuất?</Text>
+            <View className="flex-row justify-end gap-3">
+              <Pressable accessibilityRole="button" onPress={() => setLogoutConfirmation(false)} className="rounded-xl border border-slate-200 px-4 py-2.5">
+                <Text className="text-sm font-semibold text-slate-700">Huỷ</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => void performLogout()} className="rounded-xl bg-rose-600 px-4 py-2.5">
+                <Text className="text-sm font-semibold text-white">Đăng xuất</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
       {/* Page title */}
       <View className="gap-1">
         <Text className="text-2xl font-bold tracking-tight text-slate-900">
@@ -381,3 +394,4 @@ export default function ProfileScreen() {
     </Screen>
   );
 }
+
