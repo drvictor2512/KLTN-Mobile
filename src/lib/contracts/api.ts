@@ -1,7 +1,8 @@
-﻿import { Platform, Linking } from 'react-native';
+import { Platform, Linking } from 'react-native';
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import { apiClient } from '@/lib/api/api-client';
-import type { Contract, ContractVersion, ContractListParams, CreateContractPayload, UpdateContractPayload, Page, Partner } from './types';
+import { listPartners } from '@/lib/partners/api';
+import type { Contract, ContractVersion, ContractListParams, CreateContractPayload, UpdateContractPayload, Page } from './types';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function requireUuid(id: string) {
@@ -36,8 +37,8 @@ export async function getContractVersion(id: string, versionId: string) {
   return (await apiClient.get<ContractVersion>(`${contractPath(id)}/versions/${requireUuid(versionId)}`)).data;
 }
 // Only the partner options required by the contract form/filter.
-export async function listContractPartners() {
-  return (await apiClient.get<Page<Partner>>('/partners', { params: { page: 1, limit: 100 } })).data.data;
+export async function listContractPartners(signal?: AbortSignal) {
+  return (await listPartners({ page: 1, limit: 100 }, signal)).data;
 }
 export function validateDocument(file: DocumentPickerAsset) {
   const size = file.file?.size ?? file.size;

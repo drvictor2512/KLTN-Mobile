@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Eye, FileText, Plus, SquarePen, Trash2 } from 'lucide-react-native';
 
@@ -68,12 +69,19 @@ export default function ContractsScreen() {
   const [partnerError, setPartnerError] = useState('');
   const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState(false);
-  useEffect(() => {
-    let active = true;
-    void listContractPartners().then(values => { if (active) setPartners(values); })
-      .catch(error => { if (active) setPartnerError(errorMessage(error)); });
-    return () => { active = false; };
-  }, []);
+  useFocusEffect(useCallback(() => {
+    const controller = new AbortController();
+    setPartnerError('');
+    void listContractPartners(controller.signal).then(values => {
+      if (controller.signal.aborted) return;
+      setPartners(values);
+      setPartner(current => {
+        const selected = values.find(item => item.id === current.split(' · ').pop());
+        return selected ? selected.name + ' · ' + selected.id : 'Tất cả đối tác';
+      });
+    }).catch(cause => { if (!controller.signal.aborted) setPartnerError(errorMessage(cause)); });
+    return () => controller.abort();
+  }, []));
   const partnerOptions = ['Tất cả đối tác', ...partners.map(item => item.name + ' · ' + item.id)];
   const load = useCallback(() => listContracts({
     page, limit: 10, search: query.trim() || undefined,

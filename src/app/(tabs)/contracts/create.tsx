@@ -1,9 +1,9 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Building2, CalendarDays, ChevronLeft, CloudUpload, FileText, Save } from 'lucide-react-native';
 
 import { Field, Screen, SecondaryButton, SelectField } from '@/components/contracthub/ui';
-import { useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { createContract, getContract, listContractPartners, updateContract } from '@/lib/contracts/api';
 import type { Partner, UpdateContractPayload } from '@/lib/contracts/types';
 import { useContractResource, errorMessage } from '@/lib/contracts/use-contract-resource';
@@ -43,12 +43,15 @@ export default function CreateContractScreen() {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const resource = useContractResource(useCallback(() => id ? getContract(id) : Promise.resolve(null), [id]));
-  useEffect(() => {
-    let active = true;
-    void listContractPartners().then(values => { if (active) setPartners(values); })
-      .catch(cause => { if (active) setPartnerError(errorMessage(cause)); });
-    return () => { active = false; };
-  }, []);
+  useFocusEffect(useCallback(() => {
+    const controller = new AbortController();
+    setPartnerError('');
+    void listContractPartners(controller.signal).then(values => {
+      if (controller.signal.aborted) return;
+      setPartners(values);
+    }).catch(cause => { if (!controller.signal.aborted) setPartnerError(errorMessage(cause)); });
+    return () => controller.abort();
+  }, []));
   useEffect(() => {
     const contract = resource.data;
     if (!contract) return;

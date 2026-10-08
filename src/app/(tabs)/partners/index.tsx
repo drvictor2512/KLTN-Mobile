@@ -1,41 +1,82 @@
-import { useState } from 'react';
-import { Text, View } from 'react-native';
-import { Building2, Plus } from 'lucide-react-native';
+﻿import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Building2, Eye, Mail, MapPin, Pencil, Phone, Plus } from 'lucide-react-native';
 
 import { MainHeader } from '@/components/contracthub/headers';
-import { PageTitle, PrimaryButton, Screen, SearchField } from '@/components/contracthub/ui';
+import { Card, EmptyState, PageTitle, PrimaryButton, Screen, SearchField, SecondaryButton } from '@/components/contracthub/ui';
+import { DeletePartnerDialog } from '@/components/partners/delete-partner-dialog';
+import { listPartners } from '@/lib/partners/api';
+import { usePartnerResource } from '@/lib/partners/use-partner-resource';
 import { navigate } from '@/lib/navigate';
 
 export default function PartnersScreen() {
   const [query, setQuery] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    const timer = setTimeout(() => { setSearch(query.trim()); setPage(1); }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const resource = usePartnerResource(useCallback((signal: AbortSignal) =>
+    listPartners({ page, limit: 20, ...(search ? { search } : {}) }, signal), [page, search]));
+  const result = resource.data;
+  useEffect(() => {
+    if (result && page > Math.max(1, result.totalPages)) setPage(Math.max(1, result.totalPages));
+  }, [result, page]);
 
   return (
     <Screen header={<MainHeader variant="partners" />} contentClassName="px-4 py-4 gap-4">
-      <PageTitle
-        eyebrow="DANH BẠ"
-        title="Đối tác"
-        description="Danh sách chỉ bao gồm đối tác thuộc tài khoản hiện tại."
-      />
-
+      <PageTitle eyebrow="DANH BẠ" title="Đối tác" description="Danh sách chỉ bao gồm đối tác thuộc tài khoản hiện tại." />
       <View className="gap-2 rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm">
-        <SearchField placeholder="Tìm theo tên hoặc email..." value={query} onChangeText={setQuery} />
+        <SearchField placeholder="Tìm theo tên hoặc email..." value={query} onChangeText={value => setQuery(value.slice(0, 255))} />
         <View className="items-end pt-1">
-          <Text className="text-[11px] font-medium text-slate-400">0 đối tác</Text>
+          <Text className="text-[11px] font-medium text-slate-400">{result ? result.total + ' đối tác' : resource.loading ? 'Đang tải...' : ''}</Text>
         </View>
       </View>
-
-      <View className="mt-1 items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-6 shadow-sm">
-        <View className="mb-1 h-14 w-14 items-center justify-center rounded-2xl border border-blue-100 bg-blue-50">
-          <Building2 size={28} color="#0052cc" />
-        </View>
-        <Text className="text-base font-bold text-slate-900">Chưa có đối tác</Text>
-        <Text className="max-w-[240px] text-center text-xs leading-normal text-slate-500">
-          Thêm đối tác để sử dụng khi tạo và quản lý hợp đồng.
-        </Text>
-        <View className="w-full pt-2">
-          <PrimaryButton label="Tạo đối tác đầu tiên" icon={Plus} onPress={() => navigate('/partners/add')} />
-        </View>
-      </View>
+      {resource.loading ? <ActivityIndicator color="#0052cc" /> : resource.error ? <Card className="gap-3">
+        <Text className="text-xs text-rose-600">{resource.error}</Text>
+        <SecondaryButton label="Thử lại" onPress={resource.retry} />
+      </Card> : result?.data.length === 0 ? <EmptyState
+        icon={Building2} iconRound={false}
+        title={search ? 'Không tìm thấy đối tác' : 'Chưa có đối tác'}
+        description={search ? 'Không có đối tác nào khớp với từ khoá hiện tại.' : 'Thêm đối tác để sử dụng khi tạo và quản lý hợp đồng.'}
+        actionLabel={search ? 'Xoá tìm kiếm' : 'Tạo đối tác đầu tiên'} actionIcon={search ? undefined : Plus}
+        onAction={() => { if (search) { setQuery(''); setSearch(''); setPage(1); } else navigate('/partners/add'); }}
+        className="mt-1 border-slate-300 shadow-sm" /> : <View className="gap-3">
+        {result?.data.map(partner => <Card key={partner.id} className="gap-3">
+          <View className="flex-row items-start gap-3">
+            <View className="h-10 w-10 items-center justify-center rounded-xl border border-blue-100 bg-blue-50"><Building2 size={20} color="#0052cc" /></View>
+            <View className="flex-1">
+              <Pressable onPress={() => navigate('/partners/' + partner.id)}><Text className="text-sm font-semibold text-slate-900">{partner.name}</Text></Pressable>
+              <Text className="mt-1 text-[11px] text-slate-500">Cập nhật {new Date(partner.updatedAt).toLocaleDateString('vi-VN')}</Text>
+            </View>
+          </View>
+          <View className="gap-2 rounded-xl bg-slate-50 p-3">
+            {[
+              { Icon: Mail, value: partner.email ?? 'Chưa có email' },
+              { Icon: Phone, value: partner.phone ?? 'Chưa có số điện thoại' },
+              { Icon: MapPin, value: partner.address ?? 'Chưa có địa chỉ' },
+            ].map(({ Icon, value }, index) => <View key={index} className="flex-row items-start gap-2">
+              <Icon size={14} color="#64748b" /><Text className="flex-1 text-xs text-slate-600">{value}</Text>
+            </View>)}
+          </View>
+          <View className="flex-row items-center justify-between border-t border-slate-100 pt-2">
+            <SecondaryButton label="Xem" icon={Eye} onPress={() => navigate('/partners/' + partner.id)} className="rounded-lg px-3 py-1.5" />
+            <View className="flex-row items-center gap-1">
+              <Pressable accessibilityLabel={'Sửa ' + partner.name} onPress={() => navigate('/partners/' + partner.id + '/edit')} className="rounded-lg p-2 active:bg-slate-50"><Pencil size={16} color="#64748b" /></Pressable>
+              <DeletePartnerDialog partner={partner} compact onDeleted={() => {
+                if (result.data.length === 1 && page > 1) setPage(page - 1); else resource.retry();
+              }} />
+            </View>
+          </View>
+        </Card>)}
+      </View>}
+      {result && result.totalPages > 1 ? <View className="flex-row items-center justify-between gap-3">
+        <PrimaryButton label="Trang trước" disabled={page <= 1 || resource.loading} onPress={() => setPage(page - 1)} />
+        <Text className="text-xs text-slate-500">{result.page}/{result.totalPages}</Text>
+        <PrimaryButton label="Trang sau" disabled={page >= result.totalPages || resource.loading} onPress={() => setPage(page + 1)} />
+      </View> : null}
     </Screen>
   );
 }
+
