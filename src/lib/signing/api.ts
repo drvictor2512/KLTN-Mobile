@@ -1,8 +1,8 @@
-﻿import { Platform } from 'react-native';
+import { Platform } from 'react-native';
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import { apiClient } from '@/lib/api/api-client';
 import { signerSchema, validateSignature } from './utils';
-import type { AssignmentPage, CreateSignerPayload, CreateSignerResponse, LoadedSigningDocument, Signer, SigningListParams, SigningSummary } from './types';
+import type { AssignmentPage, Invitation, CreateSignerPayload, CreateSignerResponse, LoadedSigningDocument, Signer, SigningListParams, SigningSummary } from './types';
 
 function uuid(id: string) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error('Đường dẫn ký không hợp lệ.');
@@ -11,20 +11,15 @@ function uuid(id: string) {
 export async function listContractSigners(id: string) {
   return (await apiClient.get<Signer[]>(`/contracts/${uuid(id)}/signers`)).data;
 }
-export async function createRegisteredContractSigner(id: string, payload: CreateSignerPayload) {
+export async function createContractSigner(id: string, payload: CreateSignerPayload) {
   const values = signerSchema.parse({ ...payload, signerRole: payload.signerRole ?? '' });
   const signerRole = values.signerRole.trim();
-  const result = (await apiClient.post<CreateSignerResponse>(`/contracts/${uuid(id)}/signers`, {
+  return (await apiClient.post<CreateSignerResponse>(`/contracts/${uuid(id)}/signers`, {
     fullName: values.fullName, email: values.email.toLowerCase(), ...(signerRole ? { signerRole } : {}),
   })).data;
-  // This endpoint resolves the email's account on the server. Undo an unsupported
-  // unregistered entry before any signing workflow is started.
-  if (!result.signer.userId) {
-    try { await removeSigner(result.signer.id); }
-    catch { throw new Error('Email chưa có tài khoản. Không thể bỏ mục vừa thêm; hãy xoá mục đó khỏi danh sách trước khi mở ký.'); }
-    throw new Error('Email chưa liên kết với tài khoản. Vui lòng thêm người ký đã đăng ký.');
-  }
-  return result.signer;
+}
+export async function renewSignerInvitation(id: string) {
+  return (await apiClient.post<Invitation>(`/signers/${uuid(id)}/invitation`)).data;
 }
 export async function removeSigner(id: string) {
   await apiClient.delete(`/signers/${uuid(id)}`);

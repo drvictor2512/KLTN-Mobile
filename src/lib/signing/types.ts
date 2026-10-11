@@ -22,7 +22,16 @@ export interface SigningListParams { page: number; limit: number; status?: Signe
 export interface AssignmentPage { data: SigningAssignment[]; page: number; limit: number; total: number; totalPages: number }
 export interface SigningSummary { total: number; pending: number; signed: number }
 export interface CreateSignerPayload { fullName: string; email: string; signerRole?: string }
-export interface CreateSignerResponse { signer: Signer }
+export interface Invitation {
+  invitationToken: string; invitationExpiresAt: string;
+  invitationDeliveryStatus: Signer['invitationDeliveryStatus'];
+}
+export interface CreateSignerResponse extends Partial<Invitation> { signer: Signer }
+export interface OtpChallenge { expiresAt: string; developmentOtp?: string }
+export interface GuestSigningAuthorization {
+  guestSigningToken: string; expiresAt: string; signerId: string;
+  contractId: string; appendixId: string | null; document: SigningDocument;
+}
 export type LoadedSigningDocument =
   | { platform: 'web'; blob: Blob; mimeType: string }
   | { platform: 'native'; bytes: ArrayBuffer; mimeType: string };

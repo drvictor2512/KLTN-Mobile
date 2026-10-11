@@ -1,15 +1,16 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { loadRegisteredSigningDocument } from '@/lib/signing/api';
-import { signingError } from '@/lib/signing/utils';
+import { loadGuestSigningDocument } from '@/lib/signing/guest-api';
+import { guestSigningError } from '@/lib/signing/guest-error';
 import { SecondaryButton } from '@/components/contracthub/ui';
 
 export interface SigningDocumentViewerProps {
-  signerId: string; onReadyChange: (ready: boolean) => void;
+  signerId: string; guestSigningToken?: string; onReadyChange: (ready: boolean) => void;
 }
-export function SigningDocumentViewer({ signerId, onReadyChange }: SigningDocumentViewerProps) {
+export function SigningDocumentViewer({ signerId, guestSigningToken, onReadyChange }: SigningDocumentViewerProps) {
   const [source, setSource] = useState<{ uri: string; mimeType: string }>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -21,19 +22,20 @@ export function SigningDocumentViewer({ signerId, onReadyChange }: SigningDocume
     activeLoad.current = controller;
     let cached: File | undefined;
     onReadyChange(false); setSource(undefined); setError('');
-    void loadRegisteredSigningDocument(signerId, controller.signal).then(document => {
+    const load = guestSigningToken ? loadGuestSigningDocument(signerId, guestSigningToken, controller.signal) : loadRegisteredSigningDocument(signerId, controller.signal);
+    void load.then(document => {
       if (controller.signal.aborted) return;
       if (document.platform !== 'native') throw new Error('Không thể tải tài liệu.');
       const extension = document.mimeType === 'application/pdf' ? 'pdf' : document.mimeType === 'image/png' ? 'png' : 'jpg';
       cached = new File(Paths.cache, 'signing-' + signerId + '-' + Date.now() + '.' + extension);
       cached.create(); cached.write(new Uint8Array(document.bytes));
       setSource({ uri: cached.uri, mimeType: document.mimeType });
-    }).catch(cause => { if (!controller.signal.aborted) setError(signingError(cause)); });
+    }).catch(cause => { if (!controller.signal.aborted) setError(guestSigningError(cause)); });
     return () => {
       controller.abort(); onReadyChange(false);
       try { if (cached?.exists) cached.delete(); } catch { /* Cache cleanup can be retried by the OS. */ }
     };
-  }, [signerId, attempt, onReadyChange]);
+  }, [signerId, guestSigningToken, attempt, onReadyChange]);
   const openPdf = async () => {
     const controller = activeLoad.current;
     if (!source || sharing.current || !controller || controller.signal.aborted) return;
@@ -44,7 +46,7 @@ export function SigningDocumentViewer({ signerId, onReadyChange }: SigningDocume
       if (controller.signal.aborted) return;
       await Sharing.shareAsync(source.uri, { mimeType: source.mimeType, UTI: 'com.adobe.pdf', dialogTitle: 'Đọc tài liệu trước khi ký' });
       if (!controller.signal.aborted) onReadyChange(true);
-    } catch (cause) { if (!controller.signal.aborted) { onReadyChange(false); setError(signingError(cause)); } }
+    } catch (cause) { if (!controller.signal.aborted) { onReadyChange(false); setError(guestSigningError(cause)); } }
     finally { sharing.current = false; if (!activeLoad.current?.signal.aborted) setOpening(false); }
   };
   return <View className="gap-3">

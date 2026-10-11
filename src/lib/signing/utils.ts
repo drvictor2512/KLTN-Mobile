@@ -25,6 +25,7 @@ export function prioritizeAssignments(items: SigningAssignment[]) {
 }
 export function signingError(error: unknown) {
   const messages: Record<string, string> = {
+    SIGNER_INVITATION_NOT_REQUIRED: 'Người ký có tài khoản không cần lời mời dành cho khách.',
     SIGNER_NOT_FOUND: 'Không tìm thấy người ký hoặc bạn không có quyền truy cập.',
     SIGNER_ALREADY_EXISTS: 'Email này đã là người ký của tài liệu.',
     SIGNER_NOT_AUTHORIZED: 'Bạn không được chỉ định cho lượt ký này.',

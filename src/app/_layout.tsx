@@ -4,6 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Toast from 'react-native-toast-message';
 import { StatusBar } from 'expo-status-bar';
 
+import { GuestSigningProvider } from '@/lib/signing/guest-session';
 import { AuthGate } from '@/lib/auth/auth-gate';
 import { AuthProvider } from '@/lib/auth/auth-context';
 import '../global.css';
@@ -16,7 +17,7 @@ export default function RootLayout() {
       <AuthProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
           <StatusBar style="auto" />
-          <AuthGate>
+          <GuestSigningProvider><AuthGate>
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -24,7 +25,7 @@ export default function RootLayout() {
               <Stack.Screen name="signing" options={{ headerShown: false }} />
               <Stack.Screen name="settings" options={{ headerShown: false }} />
             </Stack>
-          </AuthGate>
+          </AuthGate></GuestSigningProvider>
           <Toast />
         </GestureHandlerRootView>
       </AuthProvider>

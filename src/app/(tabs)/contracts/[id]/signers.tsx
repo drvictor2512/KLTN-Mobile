@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Check, ChevronLeft, Info, Send, Trash2, UserPlus } from 'lucide-react-native';
@@ -7,13 +7,14 @@ import Toast from 'react-native-toast-message';
 import { ContractTabs } from '@/components/contracthub/headers';
 import { Card, Field, PrimaryButton, Screen, SecondaryButton, SelectField, StatusBadge } from '@/components/contracthub/ui';
 import { ContractApiState } from '@/components/contracthub/contract-api-state';
+import { InvitationDialog } from '@/components/signing/invitation-dialog';
 import { SigningConfirmation } from '@/components/signing/confirmation-dialog';
 import { useAuth } from '@/lib/auth/auth-context';
 import { getContract, listContractVersions } from '@/lib/contracts/api';
-import { createRegisteredContractSigner, listContractSigners, removeSigner, startContractSigning } from '@/lib/signing/api';
+import { createContractSigner, renewSignerInvitation, listContractSigners, removeSigner, startContractSigning } from '@/lib/signing/api';
 import { useSigningResource } from '@/lib/signing/use-signing-resource';
 import { signerLabel, signerSchema, signingError } from '@/lib/signing/utils';
-import type { Signer } from '@/lib/signing/types';
+import type { Invitation, Signer } from '@/lib/signing/types';
 import { goBack, navigate } from '@/lib/navigate';
 
 export default function ContractSignersScreen() {
@@ -31,6 +32,8 @@ export default function ContractSignersScreen() {
   const [busy, setBusy] = useState(false);
   const [startOpen, setStartOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<Signer>();
+  const [renewTarget, setRenewTarget] = useState<Signer>();
+  const [visibleInvitation, setVisibleInvitation] = useState<{ signerName: string; invitation: Invitation }>();
   const [versionId, setVersionId] = useState('');
   const submitting = useRef(false);
   const mounted = useRef(true);
@@ -41,8 +44,9 @@ export default function ContractSignersScreen() {
     if (!parsed.success) { setError(parsed.error.issues.map(issue => issue.message).join(' ')); return; }
     submitting.current = true; setBusy(true); setError('');
     try {
-      await createRegisteredContractSigner(id, parsed.data);
+      const result = await createContractSigner(id, parsed.data);
       if (!mounted.current) return;
+      if (result.invitationToken && result.invitationExpiresAt) setVisibleInvitation({ signerName: result.signer.fullName, invitation: { invitationToken: result.invitationToken, invitationExpiresAt: result.invitationExpiresAt, invitationDeliveryStatus: result.signer.invitationDeliveryStatus } });
       if (!self) { setName(''); setEmail(''); setRole(''); }
       Toast.show({ type: 'success', text1: 'Đã thêm người ký.' }); resource.retry();
     } catch (cause) {
@@ -50,12 +54,24 @@ export default function ContractSignersScreen() {
     } finally { submitting.current = false; if (mounted.current) setBusy(false); }
   };
   const confirm = async () => {
-    if (submitting.current || !resource.data || resource.data.contract.status !== 'DRAFT') return;
+    if (submitting.current || !resource.data) return;
+    if (renewTarget) {
+      if (renewTarget.userId || renewTarget.status === 'SIGNED' || renewTarget.invitationDeliveryStatus === 'NOT_SENT') return;
+      submitting.current = true; setBusy(true); setDialogError('');
+      try {
+        const invitation = await renewSignerInvitation(renewTarget.id);
+        if (!mounted.current) return;
+        setVisibleInvitation({ signerName: renewTarget.fullName, invitation }); setRenewTarget(undefined); resource.retry();
+      } catch (cause) { if (mounted.current) setDialogError(signingError(cause)); }
+      finally { submitting.current = false; if (mounted.current) setBusy(false); }
+      return;
+    }
+    if (resource.data.contract.status !== 'DRAFT') return;
     if (!removeTarget && (!versionId || !resource.data.versions.some(version => version.id === versionId))) {
       setDialogError('Vui lòng chọn phiên bản hợp đồng sẽ được ký.'); return;
     }
-    if (!removeTarget && (!resource.data.signers.length || resource.data.signers.some(signer => !signer.userId))) {
-      setDialogError('Cần ít nhất một người ký có tài khoản. Hãy xoá các mục chưa liên kết tài khoản trước khi mở ký.'); return;
+    if (!removeTarget && !resource.data.signers.length) {
+      setDialogError('Cần ít nhất một người ký trước khi mở ký.'); return;
     }
     submitting.current = true; setBusy(true); setDialogError('');
     try {
@@ -73,10 +89,10 @@ export default function ContractSignersScreen() {
   const mySigner = signers.find(signer => signer.userId === user?.id);
   const blockedReason = !versions.length ? 'Cần tạo ít nhất một phiên bản hợp đồng trước khi bắt đầu.'
     : !signers.length ? 'Cần thêm ít nhất một người ký trước khi bắt đầu.'
-    : signers.some(signer => !signer.userId) ? 'Hãy xoá các mục chưa liên kết tài khoản trước khi mở ký.' : '';
+    : '';
   const selectedVersion = versions.find(version => version.id === versionId);
   const versionOptions = ['Chọn một phiên bản', ...versions.map(version => 'Phiên bản ' + version.versionNumber + ' · ' + new Date(version.createdAt).toLocaleDateString('vi-VN'))];
-  const closeDialog = () => { if (!submitting.current) { setRemoveTarget(undefined); setStartOpen(false); setVersionId(''); setDialogError(''); } };
+  const closeDialog = () => { if (!submitting.current) { setRemoveTarget(undefined); setRenewTarget(undefined); setStartOpen(false); setVersionId(''); setDialogError(''); } };
   return <Screen header={<View>
     <View className="border-b border-slate-200 bg-white px-4 pb-3 pt-2">
       <Pressable onPress={() => goBack('/contracts')} className="mb-1.5 flex-row items-center"><ChevronLeft size={16} color="#94a3b8" /><Text className="ml-1 text-xs font-medium text-slate-500">Danh sách hợp đồng</Text></Pressable>
@@ -96,7 +112,11 @@ export default function ContractSignersScreen() {
         </View>
         <Text className="text-[11px] text-slate-500">{signer.email}</Text>
         <Text className="text-[11px] text-slate-500">{signer.signerRole ?? 'Chưa chỉ định vai trò'} · {signerLabel(signer, canManage)}</Text>
-        {!signer.userId ? <Text className="text-[11px] text-amber-600">Email chưa liên kết tài khoản.</Text> : null}
+        {!signer.userId ? <>
+          <Text className="text-[11px] text-amber-600">Khách · {signer.invitationDeliveryStatus === 'FAILED' ? 'Gửi lời mời thất bại' : signer.invitationDeliveryStatus === 'SENT' ? 'Đã gửi lời mời' : signer.invitationDeliveryStatus === 'NOT_SENT' ? 'Sẽ gửi khi bắt đầu ký' : 'Đang gửi lời mời'}</Text>
+          {signer.invitationExpiresAt ? <Text className="text-[11px] text-slate-500">Hết hạn: {new Date(signer.invitationExpiresAt).toLocaleString('vi-VN')}</Text> : null}
+          {signer.status !== 'SIGNED' && signer.invitationDeliveryStatus !== 'NOT_SENT' ? <SecondaryButton label="Tạo lại lời mời" onPress={() => { if (!submitting.current) { setDialogError(''); setRenewTarget(signer); } }} /> : null}
+        </> : <Text className="text-[11px] text-slate-500">Tài khoản</Text>}
         {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
       </View>) : <Text className="text-xs text-slate-500">Chưa có người ký.</Text>}
       {canManage ? <><PrimaryButton label="Bắt đầu ký" icon={Send} disabled={busy || Boolean(blockedReason)} onPress={() => { setDialogError(''); setStartOpen(true); }} />
@@ -118,20 +138,21 @@ export default function ContractSignersScreen() {
         </View>
       </View>
       <Card className="gap-3">
-        <Text className="text-xs font-bold text-slate-900">Thêm người ký</Text><Text className="text-[11px] text-slate-500">Sử dụng email đã liên kết với tài khoản của người ký.</Text>
+        <Text className="text-xs font-bold text-slate-900">Thêm người ký</Text><Text className="text-[11px] text-slate-500">Email đã đăng ký sẽ ký bằng tài khoản; email chưa đăng ký sẽ nhận lời mời và xác minh OTP khi mở ký.</Text>
         <Field label="Họ tên" required value={name} onChangeText={setName} maxLength={255} readOnly={busy} placeholder="Nguyễn Văn A" />
         <Field label="Email" required value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={320} readOnly={busy} placeholder="signer@example.com" />
         <Field label="Vai trò ký" value={role} onChangeText={setRole} maxLength={100} readOnly={busy} hint="Không bắt buộc" placeholder="Đại diện pháp luật" />
         <PrimaryButton label={busy ? 'Đang xử lý...' : 'Thêm người ký'} icon={UserPlus} disabled={busy} onPress={() => void add()} />
       </Card>
     </> : null}
-    {startOpen || removeTarget ? <SigningConfirmation title={removeTarget ? 'Xoá người ký?' : 'Mở hợp đồng để ký?'} error={dialogError} busy={busy} disabled={!removeTarget && !selectedVersion} onClose={closeDialog} onConfirm={() => void confirm()}>
-      {removeTarget ? <Text className="text-xs text-slate-600">Xoá {removeTarget.fullName} khỏi danh sách người ký?</Text> : <>
+    {startOpen || removeTarget || renewTarget ? <SigningConfirmation title={renewTarget ? 'Tạo lại lời mời?' : removeTarget ? 'Xoá người ký?' : 'Mở hợp đồng để ký?'} error={dialogError} busy={busy} disabled={!renewTarget && !removeTarget && !selectedVersion} onClose={closeDialog} onConfirm={() => void confirm()}>
+      {renewTarget ? <Text className="text-xs text-slate-600">Tạo lời mời mới cho {renewTarget.fullName}? Lời mời và OTP cũ sẽ không còn hiệu lực.</Text> : removeTarget ? <Text className="text-xs text-slate-600">Xoá {removeTarget.fullName} khỏi danh sách người ký?</Text> : <>
         <Text className="text-xs text-slate-600">Chọn chính xác phiên bản mà mọi người sẽ ký. Phiên bản này và danh sách người ký sẽ được cố định khi mở ký.</Text>
         <View pointerEvents={busy ? 'none' : 'auto'}><SelectField options={versionOptions} value={selectedVersion ? versionOptions[versions.indexOf(selectedVersion) + 1] : versionOptions[0]} onChange={label => setVersionId(versions[versionOptions.indexOf(label) - 1]?.id ?? '')} /></View>
         {selectedVersion ? <View className="gap-2 rounded-lg bg-slate-50 p-3"><Text className="text-xs font-semibold text-slate-800">Phiên bản {selectedVersion.versionNumber} sẽ được cố định</Text><Text className="text-xs text-slate-600">{selectedVersion.changeNote ?? 'Không có ghi chú thay đổi.'}</Text><Text selectable className="font-mono text-[11px] text-slate-600">{selectedVersion.fileHash}</Text></View> : null}
       </>}
     </SigningConfirmation> : null}
+    {visibleInvitation ? <InvitationDialog signerName={visibleInvitation.signerName} invitation={visibleInvitation.invitation} onClose={() => setVisibleInvitation(undefined)} /> : null}
   </Screen>;
 }
 
