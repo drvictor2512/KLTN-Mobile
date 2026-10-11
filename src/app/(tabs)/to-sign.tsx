@@ -1,72 +1,91 @@
-import { Pressable, Text, View } from 'react-native';
+﻿import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { FileCheck, FileText, Info, PenLine, RefreshCw } from 'lucide-react-native';
+import Toast from 'react-native-toast-message';
 
 import { MainHeader } from '@/components/contracthub/headers';
-import { Screen } from '@/components/contracthub/ui';
+import { Card, EmptyState, PrimaryButton, Screen, SecondaryButton } from '@/components/contracthub/ui';
+import { RegisteredSignDialog } from '@/components/signing/registered-sign-dialog';
+import { SigningDocumentViewer } from '@/components/signing/document-viewer';
+import { listMyAssignments, getMySummary } from '@/lib/signing/api';
+import { canSignContract, prioritizeAssignments, signerLabel, signingError } from '@/lib/signing/utils';
+import { useSigningResource } from '@/lib/signing/use-signing-resource';
+import type { SigningAssignment } from '@/lib/signing/types';
 
 const metrics = [
-  { label: 'Tổng', unit: 'lượt ký', icon: FileText },
-  { label: 'Chờ ký', unit: 'đang chờ', icon: PenLine },
-  { label: 'Đã ký', unit: 'hoàn tất', icon: FileCheck },
+  { label: 'Tổng', unit: 'lượt ký', icon: FileText, key: 'total' },
+  { label: 'Chờ ký', unit: 'đang chờ', icon: PenLine, key: 'pending' },
+  { label: 'Đã ký', unit: 'hoàn tất', icon: FileCheck, key: 'signed' },
 ] as const;
 
-export default function ToSignScreen() {
-  return (
-    <Screen header={<MainHeader variant="to-sign" />} contentClassName="px-4 pt-4 pb-6 gap-4">
-      <View>
-        <Text className="text-xl font-bold tracking-tight text-slate-900">Tài liệu cần ký</Text>
-        <Text className="mt-1 text-xs leading-relaxed text-slate-500">
-          Xem các lượt ký được giao cho bạn và ưu tiên xử lý những tài liệu đang chờ xác nhận.
-        </Text>
-      </View>
-
-      <View className="flex-row items-start gap-2.5 rounded-xl border border-[#d2e5f8] bg-[#edf5fd] p-3.5">
-        <View className="mt-0.5">
-          <Info size={16} color="#1976d2" />
-        </View>
-        <View className="flex-1 gap-1">
-          <Text className="text-xs font-semibold leading-tight text-slate-900">Thông tin hiển thị</Text>
-          <Text className="text-[11.5px] leading-snug text-slate-600">
-            Mỗi lượt ký hiển thị mã, tên, phiên bản và hash của tài liệu đã được đóng băng. Hãy đối chiếu các thông tin
-            này trước khi ký.
-          </Text>
-        </View>
-      </View>
-
-      <View className="flex-row gap-2">
-        {metrics.map(({ label, unit, icon: Icon }) => (
-          <View
-            key={label}
-            className="min-h-[92px] flex-1 justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm">
-            <View className="flex-row items-start justify-between">
-              <Text numberOfLines={1} className="text-[11px] font-medium text-slate-600">
-                {label}
-              </Text>
-              <View className="h-6 w-6 items-center justify-center rounded-full bg-blue-50">
-                <Icon size={14} color="#2563eb" />
-              </View>
-            </View>
-            <View>
-              <Text className="text-xl font-bold leading-none text-slate-900">0</Text>
-              <Text className="text-[9.5px] font-medium text-slate-400">{unit}</Text>
-            </View>
-          </View>
-        ))}
-      </View>
-
-      <View className="min-h-[260px] items-center justify-center rounded-2xl border border-slate-200/90 bg-white p-8 shadow-sm">
-        <View className="mb-4 h-14 w-14 items-center justify-center rounded-full border border-blue-100 bg-blue-50/80 shadow-sm">
-          <FileCheck size={28} color="#2563eb" />
-        </View>
-        <Text className="text-base font-semibold tracking-tight text-slate-800">Không có tài liệu cần ký</Text>
-        <Text className="mt-1.5 max-w-[240px] text-center text-xs leading-relaxed text-slate-500">
-          Hiện chưa có lượt ký nào được giao cho tài khoản của bạn.
-        </Text>
-        <Pressable className="mt-5 flex-row items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 active:bg-slate-100">
-          <RefreshCw size={14} color="#94a3b8" />
-          <Text className="text-xs font-medium text-slate-600">Làm mới danh sách</Text>
-        </Pressable>
-      </View>
-    </Screen>
-  );
+function SignedDocument({ signer }: { signer: SigningAssignment }) {
+  const [open, setOpen] = useState(false);
+  const [, setReady] = useState(false);
+  return <View className="gap-3">
+    <SecondaryButton label={open ? 'Ẩn tài liệu' : 'Xem tài liệu'} onPress={() => setOpen(value => !value)} />
+    {open ? <SigningDocumentViewer signerId={signer.id} onReadyChange={setReady} /> : null}
+    {signer.signatureImageUrl ? <Image source={{ uri: signer.signatureImageUrl }} resizeMode="contain" style={{ height: 100, width: '100%' }} /> : null}
+  </View>;
 }
+export default function ToSignScreen() {
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<SigningAssignment>();
+  const resource = useSigningResource(useCallback(async (signal: AbortSignal) => {
+    const [list, summary] = await Promise.allSettled([listMyAssignments({ page, limit: 10 }, signal), getMySummary(signal)]);
+    if (list.status === 'rejected') throw list.reason;
+    return { list: list.value, summary: summary.status === 'fulfilled' ? summary.value : undefined,
+      summaryError: summary.status === 'rejected' ? signingError(summary.reason) : '' };
+  }, [page]));
+  const data = resource.data;
+  useEffect(() => {
+    if (data && page > Math.max(1, data.list.totalPages)) setPage(Math.max(1, data.list.totalPages));
+  }, [data, page]);
+  return <Screen header={<MainHeader variant="to-sign" />} contentClassName="px-4 pt-4 pb-6 gap-4">
+    <View>
+      <Text className="text-xl font-bold tracking-tight text-slate-900">Tài liệu cần ký</Text>
+      <Text className="mt-1 text-xs leading-relaxed text-slate-500">Xem các lượt ký được giao cho bạn và ưu tiên xử lý những tài liệu đang chờ xác nhận.</Text>
+    </View>
+    <View className="flex-row items-start gap-2.5 rounded-xl border border-[#d2e5f8] bg-[#edf5fd] p-3.5">
+      <Info size={16} color="#1976d2" />
+      <View className="flex-1 gap-1"><Text className="text-xs font-semibold text-slate-900">Thông tin hiển thị</Text>
+        <Text className="text-[11.5px] leading-snug text-slate-600">Mỗi lượt ký hiển thị mã, tên, phiên bản và hash của tài liệu đã được đóng băng. Hãy đối chiếu trước khi ký.</Text>
+      </View>
+    </View>
+    <View className="flex-row gap-2">
+      {metrics.map(({ label, unit, icon: Icon, key }) => <View key={key} className="min-h-[92px] flex-1 justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm">
+        <View className="flex-row items-start justify-between"><Text className="text-[11px] font-medium text-slate-600">{label}</Text>
+          <View className="h-6 w-6 items-center justify-center rounded-full bg-blue-50"><Icon size={14} color="#2563eb" /></View>
+        </View>
+        <View><Text className="text-xl font-bold text-slate-900">{data?.summary?.[key] ?? (key === 'total' ? data?.list.total ?? '—' : '—')}</Text>
+          <Text className="text-[9.5px] font-medium text-slate-400">{unit}</Text>
+        </View>
+      </View>)}
+    </View>
+    <SecondaryButton label="Làm mới danh sách" icon={RefreshCw} onPress={resource.retry} />
+    {resource.loading ? <ActivityIndicator color="#0052cc" /> : resource.error ? <Card className="gap-3">
+      <Text className="text-xs text-rose-600">{resource.error}</Text><SecondaryButton label="Thử lại" onPress={resource.retry} />
+    </Card> : <>
+      {data?.summaryError ? <Text className="text-xs text-rose-600">{data.summaryError}</Text> : null}
+      {!data?.list.data.length ? <EmptyState icon={FileCheck} title="Không có tài liệu cần ký" description="Hiện chưa có lượt ký nào được giao cho tài khoản của bạn." /> : prioritizeAssignments(data.list.data).map(signer => <Card key={signer.id} className="gap-3">
+        <Text className="text-[11px] font-semibold text-brand">{signer.document?.code ?? 'Tài liệu'}</Text>
+        <Text className="text-sm font-bold text-slate-900">{signer.document?.title ?? 'Tài liệu chưa sẵn sàng'}</Text>
+        <Text className="text-xs text-slate-600">{signerLabel(signer)} · {signer.signerRole ?? signer.fullName}</Text>
+        {signer.document ? <View className="gap-1 rounded-lg bg-slate-50 p-3">
+          <Text className="text-[11px] text-slate-500">{signer.document.type === 'CONTRACT' ? 'Phiên bản ' + (signer.document.versionNumber ?? '—') : 'Phụ lục'}</Text>
+          <Text selectable className="font-mono text-[11px] text-slate-600">{signer.document.fileHash}</Text>
+        </View> : null}
+        {canSignContract(signer) ? <PrimaryButton label="Ký hợp đồng" icon={PenLine} onPress={() => setSelected(signer)} /> : <Text className="text-xs text-slate-500">{signer.canSignReason ?? (signer.document?.type === 'APPENDIX' ? 'Lượt ký phụ lục chưa được hỗ trợ trên Mobile.' : signer.assignmentState === 'CONFIGURED' ? 'Hợp đồng chưa được mở để ký.' : '')}</Text>}
+        {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
+        {signer.status === 'SIGNED' && signer.appendixId === null && signer.document?.type === 'CONTRACT' ? <SignedDocument signer={signer} /> : null}
+      </Card>)}
+      {data && data.list.totalPages > 1 ? <View className="flex-row items-center justify-between gap-2">
+        <PrimaryButton label="Trang trước" disabled={page <= 1} onPress={() => setPage(page - 1)} />
+        <Text className="text-xs text-slate-500">{data.list.page}/{data.list.totalPages}</Text>
+        <PrimaryButton label="Trang sau" disabled={page >= data.list.totalPages} onPress={() => setPage(page + 1)} />
+      </View> : null}
+    </>}
+    {selected ? <RegisteredSignDialog key={selected.id} signer={selected} onClose={() => setSelected(undefined)}
+      onSigned={() => { setSelected(undefined); Toast.show({ type: 'success', text1: 'Đã ký hợp đồng thành công.' }); resource.retry(); }} /> : null}
+  </Screen>;
+}
+

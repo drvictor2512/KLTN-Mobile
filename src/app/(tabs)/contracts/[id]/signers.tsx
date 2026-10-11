@@ -1,186 +1,137 @@
-﻿import { useCallback, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Check, ChevronLeft, Info, Send, UserPlus } from 'lucide-react-native';
+import { Check, ChevronLeft, Info, Send, Trash2, UserPlus } from 'lucide-react-native';
+import Toast from 'react-native-toast-message';
 
 import { ContractTabs } from '@/components/contracthub/headers';
-import { Field, Screen, StatusBadge } from '@/components/contracthub/ui';
-import { useAuth } from '@/lib/auth/auth-context';
-import { getContract } from '@/lib/contracts/api';
-import { useContractResource } from '@/lib/contracts/use-contract-resource';
+import { Card, Field, PrimaryButton, Screen, SecondaryButton, SelectField, StatusBadge } from '@/components/contracthub/ui';
 import { ContractApiState } from '@/components/contracthub/contract-api-state';
-import { goBack } from '@/lib/navigate';
-
-type Signer = { name: string; email: string; role: string };
+import { SigningConfirmation } from '@/components/signing/confirmation-dialog';
+import { useAuth } from '@/lib/auth/auth-context';
+import { getContract, listContractVersions } from '@/lib/contracts/api';
+import { createRegisteredContractSigner, listContractSigners, removeSigner, startContractSigning } from '@/lib/signing/api';
+import { useSigningResource } from '@/lib/signing/use-signing-resource';
+import { signerLabel, signerSchema, signingError } from '@/lib/signing/utils';
+import type { Signer } from '@/lib/signing/types';
+import { goBack, navigate } from '@/lib/navigate';
 
 export default function ContractSignersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const resource = useContractResource(useCallback(() => getContract(id), [id]));
   const { user } = useAuth();
-  const [signers, setSigners] = useState<Signer[]>([]);
+  const resource = useSigningResource(useCallback(async () => {
+    const [contract, versions, signers] = await Promise.all([getContract(id), listContractVersions(id), listContractSigners(id)]);
+    return { contract, versions, signers };
+  }, [id]));
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('');
-
-  const canStart = signers.length > 0;
-  const canAdd = name.trim().length > 0 && email.trim().length > 0;
-
-  const addSigner = () => {
-    if (!canAdd) return;
-    setSigners((prev) => [...prev, { name: name.trim(), email: email.trim(), role: role.trim() }]);
-    setName('');
-    setEmail('');
-    setRole('');
+  const [error, setError] = useState('');
+  const [dialogError, setDialogError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [startOpen, setStartOpen] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<Signer>();
+  const [versionId, setVersionId] = useState('');
+  const submitting = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const add = async (self = false) => {
+    if (submitting.current || resource.data?.contract.status !== 'DRAFT') return;
+    const parsed = signerSchema.safeParse(self && user ? { fullName: user.fullName, email: user.email, signerRole: 'Người tạo tài liệu' } : { fullName: name, email, signerRole: role });
+    if (!parsed.success) { setError(parsed.error.issues.map(issue => issue.message).join(' ')); return; }
+    submitting.current = true; setBusy(true); setError('');
+    try {
+      await createRegisteredContractSigner(id, parsed.data);
+      if (!mounted.current) return;
+      if (!self) { setName(''); setEmail(''); setRole(''); }
+      Toast.show({ type: 'success', text1: 'Đã thêm người ký.' }); resource.retry();
+    } catch (cause) {
+      if (mounted.current) { setError(signingError(cause)); resource.retry(); }
+    } finally { submitting.current = false; if (mounted.current) setBusy(false); }
   };
-
-  const addSelf = () => {
-    if (!user || signers.some((signer) => signer.email === user.email)) return;
-    setSigners((prev) => [...prev, { name: user.fullName, email: user.email, role: '' }]);
+  const confirm = async () => {
+    if (submitting.current || !resource.data || resource.data.contract.status !== 'DRAFT') return;
+    if (!removeTarget && (!versionId || !resource.data.versions.some(version => version.id === versionId))) {
+      setDialogError('Vui lòng chọn phiên bản hợp đồng sẽ được ký.'); return;
+    }
+    if (!removeTarget && (!resource.data.signers.length || resource.data.signers.some(signer => !signer.userId))) {
+      setDialogError('Cần ít nhất một người ký có tài khoản. Hãy xoá các mục chưa liên kết tài khoản trước khi mở ký.'); return;
+    }
+    submitting.current = true; setBusy(true); setDialogError('');
+    try {
+      if (removeTarget) await removeSigner(removeTarget.id);
+      else await startContractSigning(id, versionId);
+      if (!mounted.current) return;
+      Toast.show({ type: 'success', text1: removeTarget ? 'Đã xoá người ký.' : 'Đã mở hợp đồng để ký.' });
+      setRemoveTarget(undefined); setStartOpen(false); setVersionId(''); resource.retry();
+    } catch (cause) { if (mounted.current) setDialogError(signingError(cause)); }
+    finally { submitting.current = false; if (mounted.current) setBusy(false); }
   };
-
   if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} />;
-  const contract = resource.data;
-
-  return (
-    <Screen
-      header={
-        <View>
-          <View className="border-b border-slate-200 bg-white px-4 pb-3 pt-2">
-            <Pressable onPress={() => goBack('/contracts')} className="mb-1.5 flex-row items-center active:opacity-70">
-              <ChevronLeft size={16} color="#94a3b8" />
-              <Text className="ml-1 text-xs font-medium text-slate-500">Danh sách hợp đồng</Text>
-            </Pressable>
-            <View className="flex-row items-center justify-between">
-              <View className="flex-1 pr-2">
-                <Text className="text-lg font-bold leading-snug tracking-tight text-slate-900">Người ký hợp đồng</Text>
-                <Text className="mt-0.5 text-xs text-slate-500">
-                  {contract.code} · {contract.title}
-                </Text>
-              </View>
-              <StatusBadge status={contract.status} />
-            </View>
-          </View>
-          <ContractTabs active="signers" contractId={id} variant="soft" />
+  const { contract, versions, signers } = resource.data;
+  const canManage = contract.status === 'DRAFT';
+  const mySigner = signers.find(signer => signer.userId === user?.id);
+  const blockedReason = !versions.length ? 'Cần tạo ít nhất một phiên bản hợp đồng trước khi bắt đầu.'
+    : !signers.length ? 'Cần thêm ít nhất một người ký trước khi bắt đầu.'
+    : signers.some(signer => !signer.userId) ? 'Hãy xoá các mục chưa liên kết tài khoản trước khi mở ký.' : '';
+  const selectedVersion = versions.find(version => version.id === versionId);
+  const versionOptions = ['Chọn một phiên bản', ...versions.map(version => 'Phiên bản ' + version.versionNumber + ' · ' + new Date(version.createdAt).toLocaleDateString('vi-VN'))];
+  const closeDialog = () => { if (!submitting.current) { setRemoveTarget(undefined); setStartOpen(false); setVersionId(''); setDialogError(''); } };
+  return <Screen header={<View>
+    <View className="border-b border-slate-200 bg-white px-4 pb-3 pt-2">
+      <Pressable onPress={() => goBack('/contracts')} className="mb-1.5 flex-row items-center"><ChevronLeft size={16} color="#94a3b8" /><Text className="ml-1 text-xs font-medium text-slate-500">Danh sách hợp đồng</Text></Pressable>
+      <View className="flex-row items-center justify-between"><View className="flex-1 pr-2">
+        <Text className="text-lg font-bold text-slate-900">Người ký hợp đồng</Text><Text className="mt-0.5 text-xs text-slate-500">{contract.code} · {contract.title}</Text>
+      </View><StatusBadge status={contract.status} /></View>
+    </View><ContractTabs active="signers" contractId={id} variant="soft" />
+  </View>} contentClassName="px-4 py-4 gap-4 pb-8">
+    {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
+    <Card className="gap-3">
+      <Text className="text-sm font-semibold text-slate-900">Danh sách người ký</Text>
+      <Text className="text-[11px] text-slate-500">{signers.length} người ký · {signers.filter(signer => signer.status === 'SIGNED').length} đã ký</Text>
+      {signers.length ? signers.map(signer => <View key={signer.id} className="gap-1 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+        <View className="flex-row items-center justify-between">
+          <Text className="flex-1 text-xs font-semibold text-slate-800">{signer.fullName}</Text>
+          {canManage && signer.status === 'PENDING' ? <Pressable accessibilityLabel={'Xoá ' + signer.fullName} disabled={busy} onPress={() => { setDialogError(''); setRemoveTarget(signer); }} className="p-2"><Trash2 size={15} color="#e11d48" /></Pressable> : null}
         </View>
-      }
-      contentClassName="px-4 py-4 gap-4 pb-8">
-      <View className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-        <Text className="text-sm font-semibold text-slate-900">Danh sách người ký</Text>
-        <Text className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
-          Theo dõi tiến độ, gửi lại lời mời và quản lý những người tham gia ký.
-        </Text>
-        {signers.length > 0 ? (
-          <View className="mt-3 gap-2">
-            {signers.map((signer) => (
-              <View key={signer.email} className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
-                <Text className="text-xs font-semibold text-slate-800">{signer.name}</Text>
-                <Text className="text-[11px] text-slate-500">{signer.email}</Text>
-                {signer.role ? <Text className="text-[11px] text-slate-400">{signer.role}</Text> : null}
-              </View>
-            ))}
-          </View>
-        ) : null}
-        <View className="mt-3 items-stretch gap-1.5 border-t border-slate-100 pt-3">
-          <Pressable
-            disabled={!canStart}
-            className={`flex-row items-center justify-center rounded-lg px-4 py-2 ${canStart ? 'bg-brand active:opacity-80' : 'bg-blue-300 opacity-80'}`}>
-            <Send size={14} color="#fff" />
-            <Text className="ml-1.5 text-xs font-medium text-white">Bắt đầu ký</Text>
-          </Pressable>
-          {!canStart ? (
-            <Text className="text-center text-[10px] italic text-slate-400">
-              Cần thêm ít nhất một người ký trước khi bắt đầu.
-            </Text>
-          ) : null}
-        </View>
-      </View>
-
-      <View className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5">
-        <View className="flex-row items-start gap-2.5">
-          <View className="mt-0.5">
-            <Info size={16} color="#2563eb" />
-          </View>
-          <View className="flex-1">
-            <Text className="mb-0.5 text-xs font-semibold text-slate-900">Người tạo và người ký là hai vai trò riêng</Text>
-            <Text className="text-[11px] leading-normal text-slate-600">
-              Người tạo tài liệu không tự động trở thành người ký. Nếu bạn cần ký, hãy thêm chính mình trước khi mở quy
-              trình ký.
-            </Text>
-            <Pressable
-              onPress={addSelf}
-              className="mt-2.5 flex-row items-center self-start rounded-lg border border-slate-300 bg-white px-3 py-1.5 active:bg-slate-50">
-              <UserPlus size={14} color="#64748b" />
-              <Text className="ml-1 text-xs font-medium text-slate-700">+ Tôi cũng là người ký</Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-
+        <Text className="text-[11px] text-slate-500">{signer.email}</Text>
+        <Text className="text-[11px] text-slate-500">{signer.signerRole ?? 'Chưa chỉ định vai trò'} · {signerLabel(signer, canManage)}</Text>
+        {!signer.userId ? <Text className="text-[11px] text-amber-600">Email chưa liên kết tài khoản.</Text> : null}
+        {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
+      </View>) : <Text className="text-xs text-slate-500">Chưa có người ký.</Text>}
+      {canManage ? <><PrimaryButton label="Bắt đầu ký" icon={Send} disabled={busy || Boolean(blockedReason)} onPress={() => { setDialogError(''); setStartOpen(true); }} />
+        {blockedReason ? <Text className="text-[11px] text-amber-600">{blockedReason}</Text> : null}</> : <Text className="text-xs text-slate-500">Danh sách người ký được giữ nguyên sau khi hợp đồng rời trạng thái bản nháp.</Text>}
+      {contract.signingVersionId ? <SecondaryButton label="Xem phiên bản ký cố định" onPress={() => navigate('/contracts/' + id + '/versions/' + contract.signingVersionId)} /> : null}
+    </Card>
+    <View className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5">
+      <View className="flex-row items-start gap-2.5"><Info size={16} color="#2563eb" /><View className="flex-1 gap-2">
+        <Text className="text-xs font-semibold text-slate-900">Người tạo và người ký là hai vai trò riêng</Text>
+        <Text className="text-[11px] leading-relaxed text-slate-600">Người tạo tài liệu không tự động trở thành người ký. Nếu bạn cần ký, hãy thêm chính mình trước khi mở quy trình ký.</Text>
+        {canManage && !mySigner ? <PrimaryButton label="Tôi cũng là người ký" icon={UserPlus} disabled={busy || !user} onPress={() => void add(true)} /> : mySigner && !canManage ? <SecondaryButton label="Mở lượt ký của tôi" onPress={() => navigate('/to-sign')} /> : mySigner ? <Text className="text-xs text-slate-600">Bạn đã có trong danh sách người ký.</Text> : null}
+      </View></View>
+    </View>
+    {canManage ? <>
       <View className="gap-2.5">
-        <View className="flex-row items-start gap-3 rounded-xl border border-emerald-200 bg-white p-3 shadow-sm">
-          <View className="mt-0.5 h-5 w-5 items-center justify-center rounded-full bg-emerald-100">
-            <Check size={14} color="#059669" />
-          </View>
-          <View className="flex-1">
-            <Text className="text-xs font-semibold text-slate-800">Tài liệu</Text>
-            <Text className="text-[11px] leading-snug text-slate-500">Tài liệu đã đáp ứng điều kiện để mở ký.</Text>
-          </View>
-        </View>
-        <View
-          className={`flex-row items-start gap-3 rounded-xl border bg-white p-3 shadow-sm ${canStart ? 'border-emerald-200' : 'border-amber-200'}`}>
-          {canStart ? (
-            <View className="mt-0.5 h-5 w-5 items-center justify-center rounded-full bg-emerald-100">
-              <Check size={14} color="#059669" />
-            </View>
-          ) : (
-            <View className="mt-0.5 h-5 w-5 items-center justify-center rounded-full border-2 border-dashed border-amber-500">
-              <View className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-            </View>
-          )}
-          <View className="flex-1">
-            <Text className="text-xs font-semibold text-slate-800">Người ký</Text>
-            <Text className="text-[11px] leading-snug text-slate-500">
-              {canStart ? 'Đã có người ký trong danh sách.' : 'Thêm ít nhất một người ký vào danh sách.'}
-            </Text>
-          </View>
+        <View className="flex-row items-start gap-3 rounded-xl border border-slate-200 bg-white p-3">
+          <Check size={14} color={versions.length ? '#059669' : '#d97706'} /><View className="flex-1"><Text className="text-xs font-semibold text-slate-800">Tài liệu</Text><Text className="text-[11px] text-slate-500">{versions.length ? 'Có phiên bản để lựa chọn khi mở ký.' : 'Chưa có phiên bản tài liệu.'}</Text>
+            {!versions.length ? <SecondaryButton label="Tải tài liệu" onPress={() => navigate('/contracts/' + id + '/versions/new')} /> : null}</View>
         </View>
       </View>
-
-      <View className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <Text className="text-xs font-bold tracking-tight text-slate-900">Thêm người ký</Text>
-        <Text className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
-          Nếu email đã có tài khoản, người đó nhận lượt ký trực tiếp. Nếu chưa, bạn sẽ nhận một liên kết mời dành cho
-          khách.
-        </Text>
-        <View className="mt-3.5 gap-3">
-          <Field label="Họ tên" required placeholder="Nguyễn Văn A" value={name} onChangeText={setName} inputClassName="rounded-lg py-2" />
-          <Field
-            label="Email"
-            required
-            placeholder="signer@example.com"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            inputClassName="rounded-lg py-2"
-          />
-          <Field
-            label="Vai trò ký"
-            placeholder="Đại diện pháp luật"
-            value={role}
-            onChangeText={setRole}
-            hint="Không bắt buộc"
-            inputClassName="rounded-lg py-2"
-          />
-          <Pressable
-            onPress={addSigner}
-            className="mt-1 flex-row items-center justify-center rounded-lg bg-brand px-4 py-2.5 shadow-sm active:opacity-80">
-            <UserPlus size={16} color="#fff" />
-            <Text className="ml-1.5 text-xs font-medium text-white">+ Thêm người ký</Text>
-          </Pressable>
-        </View>
-      </View>
-    </Screen>
-  );
+      <Card className="gap-3">
+        <Text className="text-xs font-bold text-slate-900">Thêm người ký</Text><Text className="text-[11px] text-slate-500">Sử dụng email đã liên kết với tài khoản của người ký.</Text>
+        <Field label="Họ tên" required value={name} onChangeText={setName} maxLength={255} readOnly={busy} placeholder="Nguyễn Văn A" />
+        <Field label="Email" required value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={320} readOnly={busy} placeholder="signer@example.com" />
+        <Field label="Vai trò ký" value={role} onChangeText={setRole} maxLength={100} readOnly={busy} hint="Không bắt buộc" placeholder="Đại diện pháp luật" />
+        <PrimaryButton label={busy ? 'Đang xử lý...' : 'Thêm người ký'} icon={UserPlus} disabled={busy} onPress={() => void add()} />
+      </Card>
+    </> : null}
+    {startOpen || removeTarget ? <SigningConfirmation title={removeTarget ? 'Xoá người ký?' : 'Mở hợp đồng để ký?'} error={dialogError} busy={busy} disabled={!removeTarget && !selectedVersion} onClose={closeDialog} onConfirm={() => void confirm()}>
+      {removeTarget ? <Text className="text-xs text-slate-600">Xoá {removeTarget.fullName} khỏi danh sách người ký?</Text> : <>
+        <Text className="text-xs text-slate-600">Chọn chính xác phiên bản mà mọi người sẽ ký. Phiên bản này và danh sách người ký sẽ được cố định khi mở ký.</Text>
+        <View pointerEvents={busy ? 'none' : 'auto'}><SelectField options={versionOptions} value={selectedVersion ? versionOptions[versions.indexOf(selectedVersion) + 1] : versionOptions[0]} onChange={label => setVersionId(versions[versionOptions.indexOf(label) - 1]?.id ?? '')} /></View>
+        {selectedVersion ? <View className="gap-2 rounded-lg bg-slate-50 p-3"><Text className="text-xs font-semibold text-slate-800">Phiên bản {selectedVersion.versionNumber} sẽ được cố định</Text><Text className="text-xs text-slate-600">{selectedVersion.changeNote ?? 'Không có ghi chú thay đổi.'}</Text><Text selectable className="font-mono text-[11px] text-slate-600">{selectedVersion.fileHash}</Text></View> : null}
+      </>}
+    </SigningConfirmation> : null}
+  </Screen>;
 }
 
