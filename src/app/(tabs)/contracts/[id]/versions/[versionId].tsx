@@ -7,6 +7,7 @@ import { Card, PageTitle, Screen, SecondaryButton, StatusBadge } from '@/compone
 import { ContractApiState } from '@/components/contracthub/contract-api-state';
 import { ContractVersionBlockchain } from '@/components/contracts/contract-version-blockchain';
 import { PublicVerificationPanel } from '@/components/qr/public-verification-panel';
+import { ContractExtractionPanel } from '@/components/contracts/contract-extraction-panel';
 import { getContract, getContractVersion, openDocument } from '@/lib/contracts/api';
 import { errorMessage, useContractResource } from '@/lib/contracts/use-contract-resource';
 
@@ -32,6 +33,7 @@ export default function VersionDetailScreen() {
       <Text selectable className="text-xs text-brand">{version.fileUrl}</Text>
       <SecondaryButton label="Mở tài liệu" icon={ExternalLink} onPress={() => void openDocument(version.fileUrl).catch(cause => Alert.alert('Không thể mở file', errorMessage(cause)))} />
     </Card>
+    <ContractExtractionPanel key={'ai-' + version.id + '-' + version.fileHash} contract={contract} version={version} />
     {contract.signingVersionId === version.id ? <ContractVersionBlockchain key={version.id} contract={contract} version={version} /> : null}
     {contract.signingVersionId === version.id ? <PublicVerificationPanel key={'qr-' + version.id} type="CONTRACT_VERSION" documentId={version.id} documentLabel={'phiên bản ' + version.versionNumber} /> : null}
   </Screen>;
