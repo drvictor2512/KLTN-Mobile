@@ -291,6 +291,7 @@ export default function LoginScreen() {
             </View>
 
             {/* Signing invitation */}
+            <View className="mt-3 items-center"><Pressable onPress={() => navigate('/verify')}><Text className="text-sm font-semibold text-blue-600">Xác minh tài liệu bằng QR</Text></Pressable></View>
             <View className="mt-3 flex-row flex-wrap items-center justify-center">
               <Text className="text-sm text-slate-500">
                 Có lời mời ký?{' '}

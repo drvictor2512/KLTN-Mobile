@@ -9,6 +9,7 @@ import { DeleteAppendixDialog } from '@/components/appendices/delete-appendix-di
 import { AppendixSigners } from '@/components/appendices/appendix-signers';
 import { AppendixBlockchain } from '@/components/contracts/contract-version-blockchain';
 import { FinalArtifactCard } from '@/components/contracts/final-artifact-card';
+import { PublicVerificationPanel } from '@/components/qr/public-verification-panel';
 import { getAppendix } from '@/lib/appendices/api';
 import { appendixChangesDisabledReason, appendixDate, appendixError, canChangeAppendix } from '@/lib/appendices/utils';
 import { useAppendixResource } from '@/lib/appendices/use-appendix-resource';
@@ -43,6 +44,7 @@ export default function AppendixDetailScreen() {
     <AppendixSigners contract={contract} appendix={appendix} onStarted={resource.retry} />
     {appendix.finalizationStatus !== 'NOT_STARTED' ? <FinalArtifactCard key={'final-' + appendix.id} targetType="appendix" documentId={appendix.id} documentLabel={'phụ lục ' + appendix.code} finalizationStatus={appendix.finalizationStatus} finalizationAttempts={appendix.finalizationAttempts} finalizationError={appendix.finalizationError} onGenerationSettled={resource.retry} /> : null}
     {appendix.status !== 'DRAFT' ? <AppendixBlockchain key={'chain-' + appendix.id} appendix={appendix} /> : null}
+    {appendix.status !== 'DRAFT' ? <PublicVerificationPanel key={'qr-' + appendix.id} type="APPENDIX" documentId={appendix.id} documentLabel={'phụ lục ' + appendix.code} /> : null}
     {deleting ? <DeleteAppendixDialog appendix={appendix} contractStatus={contract.status} onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); router.dismissTo(('/contracts/' + id + '/appendix') as Href); }} /> : null}
   </Screen>;
 }

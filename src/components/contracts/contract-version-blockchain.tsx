@@ -129,7 +129,7 @@ function AnchorResult({ result }: { result: DocumentAnchor }) {
 function Check({ label, value }: { label: string; value: boolean | null }) {
   return <View className="flex-row items-start justify-between gap-3"><Text className="flex-1 text-xs text-slate-600">{label}</Text><Text className={`text-xs font-semibold ${value === true ? 'text-emerald-700' : value === false ? 'text-rose-600' : 'text-slate-500'}`}>{value === true ? 'Đạt' : value === false ? 'Không đạt' : 'Chưa đối chiếu'}</Text></View>;
 }
-function VerificationResult({ result }: { result: DocumentVerification }) {
+export function VerificationResult({ result }: { result: DocumentVerification | import('@/lib/qr/types').PublicVerification }) {
   const uploaded = result.uploadedFileHash !== null;
   return <Card className="gap-3"><Text className="text-sm font-bold text-slate-900">{uploaded ? 'Kết quả đối chiếu file và blockchain' : 'Kết quả xác minh bản ghi gốc'}</Text><Text className={`text-xs font-semibold ${result.verified ? 'text-emerald-700' : 'text-rose-600'}`}>{verificationLabel(result)}</Text>
     <Text className="text-xs font-semibold text-slate-800">File bạn tải lên</Text><Text className="text-xs text-slate-500">{uploaded ? 'Các mục này đánh giá file vừa chọn.' : 'Chưa có file nào được tải lên. Kết quả bản ghi gốc chưa xác nhận bản tài liệu bạn đang giữ.'}</Text>

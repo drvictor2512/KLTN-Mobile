@@ -1,6 +1,7 @@
 import { ApiError } from '@/lib/api/api-error';
 import type { ContractStatus } from '@/lib/contracts/types';
 import type { DocumentAnchor, DocumentVerification } from './types';
+import type { PublicVerification } from '@/lib/qr/types';
 
 export function pendingAnchor(anchor?: DocumentAnchor | null) { return anchor?.status === 'PENDING' || anchor?.status === 'SUBMITTED'; }
 export function contractAnchorDisabledReason(status: ContractStatus) {
@@ -55,7 +56,7 @@ export function chainTimestamp(value: string | null) {
   const date = new Date(Number(value) * 1000);
   return Number.isFinite(date.getTime()) ? date.toLocaleString('vi-VN') : '—';
 }
-export function verificationLabel(result: DocumentVerification) {
+export function verificationLabel(result: DocumentVerification | PublicVerification) {
   if (result.uploadedFileHash === null) return result.verified ? 'Bản ghi gốc đã xác minh' : 'Bản ghi gốc chưa đạt xác minh';
   if (result.verified) return 'File tải lên đã được xác minh';
   if (uploadedFileMatches(result) === false) return 'File tải lên không khớp tài liệu gốc';
@@ -63,8 +64,9 @@ export function verificationLabel(result: DocumentVerification) {
   return 'File tải lên chưa đạt xác minh';
 }
 
-export function uploadedFileMatches(result: DocumentVerification) {
-  return 'uploadedFileMatchesVersion' in result.checks ? result.checks.uploadedFileMatchesVersion : result.checks.uploadedFileMatchesAppendix;
+export function uploadedFileMatches(result: DocumentVerification | PublicVerification) {
+  return 'uploadedFileMatchesVersion' in result.checks ? result.checks.uploadedFileMatchesVersion
+    : 'uploadedFileMatchesAppendix' in result.checks ? result.checks.uploadedFileMatchesAppendix : result.checks.uploadedFileMatchesDocument;
 }
 export function checkDocumentAnchor(anchor: DocumentAnchor, type: 'CONTRACT_VERSION' | 'APPENDIX', id: string) {
   const actualId = anchor.targetType === 'CONTRACT_VERSION' ? anchor.contractVersionId : anchor.appendixId;
