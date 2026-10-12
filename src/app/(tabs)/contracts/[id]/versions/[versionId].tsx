@@ -5,6 +5,7 @@ import { ExternalLink } from 'lucide-react-native';
 import { BackBar, ContractTabs } from '@/components/contracthub/headers';
 import { Card, PageTitle, Screen, SecondaryButton, StatusBadge } from '@/components/contracthub/ui';
 import { ContractApiState } from '@/components/contracthub/contract-api-state';
+import { ContractVersionBlockchain } from '@/components/contracts/contract-version-blockchain';
 import { getContract, getContractVersion, openDocument } from '@/lib/contracts/api';
 import { errorMessage, useContractResource } from '@/lib/contracts/use-contract-resource';
 
@@ -12,6 +13,7 @@ export default function VersionDetailScreen() {
   const { id, versionId } = useLocalSearchParams<{ id: string; versionId: string }>();
   const resource = useContractResource(useCallback(async () => {
     const [contract, version] = await Promise.all([getContract(id), getContractVersion(id, versionId)]);
+    if (version.contractId !== contract.id) throw new Error('Phiên bản không thuộc hợp đồng này.');
     return { contract, version };
   }, [id, versionId]));
   if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} fallback={'/contracts/' + id + '/versions'} />;
@@ -29,6 +31,7 @@ export default function VersionDetailScreen() {
       <Text selectable className="text-xs text-brand">{version.fileUrl}</Text>
       <SecondaryButton label="Mở tài liệu" icon={ExternalLink} onPress={() => void openDocument(version.fileUrl).catch(cause => Alert.alert('Không thể mở file', errorMessage(cause)))} />
     </Card>
+    {contract.signingVersionId === version.id ? <ContractVersionBlockchain key={version.id} contract={contract} version={version} /> : null}
   </Screen>;
 }
 

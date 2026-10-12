@@ -1,0 +1,57 @@
+import { ApiError } from '@/lib/api/api-error';
+import type { ContractStatus } from '@/lib/contracts/types';
+import type { VersionAnchor, VersionVerification } from './types';
+
+export function pendingAnchor(anchor?: VersionAnchor | null) { return anchor?.status === 'PENDING' || anchor?.status === 'SUBMITTED'; }
+export function contractAnchorDisabledReason(status: ContractStatus) {
+  if (['SIGNED', 'ACTIVE', 'EXPIRED', 'ARCHIVED'].includes(status)) return undefined;
+  if (status === 'CANCELLED') return 'Hợp đồng đã huỷ không thể được ghi nhận mới trên blockchain.';
+  if (status === 'DRAFT') return 'Cần bắt đầu quy trình ký và cố định một phiên bản trước.';
+  return 'Hợp đồng cần được tất cả người ký hoàn tất trước.';
+}
+export function blockchainError(error: unknown, submitting = false) {
+  const messages: Record<string, string> = {
+    CONTRACT_NOT_FOUND: 'Không tìm thấy hợp đồng hoặc bạn không có quyền truy cập.',
+    FROZEN_CONTRACT_VERSION_NOT_FOUND: 'Không tìm thấy phiên bản ký đã cố định hoặc bạn không có quyền truy cập.',
+    CONTRACT_NOT_READY_FOR_ANCHOR: 'Hợp đồng phải được ký hoàn tất trước khi ghi nhận blockchain.',
+    CONTRACT_SIGNING_VERSION_NOT_FROZEN: 'Hợp đồng chưa có phiên bản ký được cố định.',
+    CONTRACT_SIGNING_VERSION_INVALID: 'Phiên bản ký được cố định không hợp lệ với hợp đồng.',
+    CONTRACT_VERSION_ALREADY_ANCHORED: 'Phiên bản này đã được ghi nhận trên blockchain. Hãy dùng chức năng xác minh.',
+    CONTRACT_VERSION_ANCHOR_IN_PROGRESS: 'Phiên bản ký đang được ghi nhận. Hãy kiểm tra lại trạng thái.',
+    CONTRACT_ANCHOR_STATE_CHANGED: 'Trạng thái hợp đồng vừa thay đổi. Hãy tải lại trước khi tiếp tục.',
+    ANCHOR_SUBMISSION_PREPARATION_FAILED: 'Chưa thể chuẩn bị giao dịch blockchain. Vui lòng thử lại sau.',
+    BLOCKCHAIN_ANCHOR_FAILED: 'Không thể gửi giao dịch blockchain. Vui lòng thử lại sau.',
+    ANCHOR_CONFIRMATION_PERSIST_FAILED: 'Giao dịch có thể đã thành công nhưng trạng thái xác nhận chưa được lưu. Không gửi lại; hãy xác minh.',
+    CONTRACT_VERSION_ANCHOR_NOT_FOUND: 'Phiên bản ký chưa có anchor đã xác nhận.',
+    ANCHOR_RECORD_INCOMPLETE: 'Bản ghi anchor chưa đầy đủ và chưa thể xác minh.',
+    BLOCKCHAIN_VERIFICATION_UNAVAILABLE: 'Dịch vụ xác minh blockchain tạm thời không khả dụng. Kết quả này không có nghĩa tài liệu không hợp lệ.',
+    DOCUMENT_FILE_TYPE_UNSUPPORTED: 'Nội dung file không phải PDF, PNG hoặc JPEG hợp lệ.',
+  };
+  if (error instanceof ApiError) {
+    if (submitting && error.status === 0) return 'Kết nối bị gián đoạn hoặc hết thời gian chờ. Yêu cầu có thể vẫn đang được xử lý; hãy kiểm tra trạng thái và xác minh trước khi gửi lại.';
+    if (error.code && messages[error.code]) return messages[error.code];
+    if (error.status === 413) return 'File vượt quá giới hạn 20 MiB.';
+    if (error.status === 415) return messages.DOCUMENT_FILE_TYPE_UNSUPPORTED;
+  }
+  return error instanceof Error ? error.message : 'Không thể hoàn tất thao tác blockchain. Vui lòng thử lại.';
+}
+export function uncertainAnchorError(error: unknown) {
+  return error instanceof ApiError && (error.status === 0 || error.code === 'ANCHOR_CONFIRMATION_PERSIST_FAILED');
+}
+export function checkVersionAnchor(anchor: VersionAnchor, versionId: string) {
+  if (anchor.targetType !== 'CONTRACT_VERSION' || anchor.contractVersionId !== versionId) throw new Error('Bản ghi blockchain không thuộc phiên bản này. Hãy tải lại dữ liệu hợp đồng.');
+  return anchor;
+}
+export function chainTimestamp(value: string | null) {
+  if (value === null) return 'Chưa ghi nhận';
+  if (!/^(0|[1-9]\d*)$/.test(value) || !Number.isSafeInteger(Number(value))) return '—';
+  const date = new Date(Number(value) * 1000);
+  return Number.isFinite(date.getTime()) ? date.toLocaleString('vi-VN') : '—';
+}
+export function verificationLabel(result: VersionVerification) {
+  if (result.uploadedFileHash === null) return result.verified ? 'Bản ghi gốc đã xác minh' : 'Bản ghi gốc chưa đạt xác minh';
+  if (result.verified) return 'File tải lên đã được xác minh';
+  if (result.checks.uploadedFileMatchesVersion === false) return 'File tải lên không khớp tài liệu gốc';
+  if (result.checks.uploadedFileMatchesVersion === true) return 'File khớp bản gốc, nhưng xác minh blockchain chưa đạt';
+  return 'File tải lên chưa đạt xác minh';
+}
