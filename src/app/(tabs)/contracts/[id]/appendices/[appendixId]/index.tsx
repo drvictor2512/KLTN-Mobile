@@ -7,6 +7,8 @@ import { Card, PrimaryButton, Screen, SecondaryButton, StatusBadge } from '@/com
 import { ContractApiState } from '@/components/contracthub/contract-api-state';
 import { DeleteAppendixDialog } from '@/components/appendices/delete-appendix-dialog';
 import { AppendixSigners } from '@/components/appendices/appendix-signers';
+import { AppendixBlockchain } from '@/components/contracts/contract-version-blockchain';
+import { FinalArtifactCard } from '@/components/contracts/final-artifact-card';
 import { getAppendix } from '@/lib/appendices/api';
 import { appendixChangesDisabledReason, appendixDate, appendixError, canChangeAppendix } from '@/lib/appendices/utils';
 import { useAppendixResource } from '@/lib/appendices/use-appendix-resource';
@@ -39,6 +41,8 @@ export default function AppendixDetailScreen() {
       {canChange ? <><PrimaryButton label="Chỉnh sửa phụ lục" icon={Pencil} onPress={() => navigate('/contracts/' + id + '/appendices/' + appendix.id + '/edit')} /><SecondaryButton label="Xoá phụ lục" icon={Trash2} onPress={() => setDeleting(true)} /></> : <Text className="text-xs text-amber-700">{disabledReason}</Text>}
     </Card>
     <AppendixSigners contract={contract} appendix={appendix} onStarted={resource.retry} />
+    {appendix.finalizationStatus !== 'NOT_STARTED' ? <FinalArtifactCard key={'final-' + appendix.id} targetType="appendix" documentId={appendix.id} documentLabel={'phụ lục ' + appendix.code} finalizationStatus={appendix.finalizationStatus} finalizationAttempts={appendix.finalizationAttempts} finalizationError={appendix.finalizationError} onGenerationSettled={resource.retry} /> : null}
+    {appendix.status !== 'DRAFT' ? <AppendixBlockchain key={'chain-' + appendix.id} appendix={appendix} /> : null}
     {deleting ? <DeleteAppendixDialog appendix={appendix} contractStatus={contract.status} onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); router.dismissTo(('/contracts/' + id + '/appendix') as Href); }} /> : null}
   </Screen>;
 }

@@ -1,8 +1,8 @@
 import { ApiError } from '@/lib/api/api-error';
 import type { ContractStatus } from '@/lib/contracts/types';
-import type { VersionAnchor, VersionVerification } from './types';
+import type { DocumentAnchor, DocumentVerification } from './types';
 
-export function pendingAnchor(anchor?: VersionAnchor | null) { return anchor?.status === 'PENDING' || anchor?.status === 'SUBMITTED'; }
+export function pendingAnchor(anchor?: DocumentAnchor | null) { return anchor?.status === 'PENDING' || anchor?.status === 'SUBMITTED'; }
 export function contractAnchorDisabledReason(status: ContractStatus) {
   if (['SIGNED', 'ACTIVE', 'EXPIRED', 'ARCHIVED'].includes(status)) return undefined;
   if (status === 'CANCELLED') return 'Hợp đồng đã huỷ không thể được ghi nhận mới trên blockchain.';
@@ -11,6 +11,13 @@ export function contractAnchorDisabledReason(status: ContractStatus) {
 }
 export function blockchainError(error: unknown, submitting = false) {
   const messages: Record<string, string> = {
+    APPENDIX_NOT_FOUND: 'Không tìm thấy phụ lục hoặc bạn không có quyền truy cập.',
+    APPENDIX_NOT_READY_FOR_ANCHOR: 'Phụ lục phải được ký hoàn tất trước khi ghi nhận blockchain.',
+    APPENDIX_ALREADY_ANCHORED: 'Phụ lục đã được ghi nhận trên blockchain. Hãy dùng chức năng xác minh.',
+    APPENDIX_ANCHOR_IN_PROGRESS: 'Phụ lục đang được ghi nhận. Hãy kiểm tra lại trạng thái.',
+    APPENDIX_ANCHOR_STATE_CHANGED: 'Trạng thái phụ lục vừa thay đổi. Hãy tải lại trước khi tiếp tục.',
+    APPENDIX_ANCHOR_NOT_FOUND: 'Phụ lục chưa có anchor đã xác nhận.',
+
     CONTRACT_NOT_FOUND: 'Không tìm thấy hợp đồng hoặc bạn không có quyền truy cập.',
     FROZEN_CONTRACT_VERSION_NOT_FOUND: 'Không tìm thấy phiên bản ký đã cố định hoặc bạn không có quyền truy cập.',
     CONTRACT_NOT_READY_FOR_ANCHOR: 'Hợp đồng phải được ký hoàn tất trước khi ghi nhận blockchain.',
@@ -38,7 +45,7 @@ export function blockchainError(error: unknown, submitting = false) {
 export function uncertainAnchorError(error: unknown) {
   return error instanceof ApiError && (error.status === 0 || error.code === 'ANCHOR_CONFIRMATION_PERSIST_FAILED');
 }
-export function checkVersionAnchor(anchor: VersionAnchor, versionId: string) {
+export function checkVersionAnchor(anchor: DocumentAnchor, versionId: string) {
   if (anchor.targetType !== 'CONTRACT_VERSION' || anchor.contractVersionId !== versionId) throw new Error('Bản ghi blockchain không thuộc phiên bản này. Hãy tải lại dữ liệu hợp đồng.');
   return anchor;
 }
@@ -48,10 +55,25 @@ export function chainTimestamp(value: string | null) {
   const date = new Date(Number(value) * 1000);
   return Number.isFinite(date.getTime()) ? date.toLocaleString('vi-VN') : '—';
 }
-export function verificationLabel(result: VersionVerification) {
+export function verificationLabel(result: DocumentVerification) {
   if (result.uploadedFileHash === null) return result.verified ? 'Bản ghi gốc đã xác minh' : 'Bản ghi gốc chưa đạt xác minh';
   if (result.verified) return 'File tải lên đã được xác minh';
-  if (result.checks.uploadedFileMatchesVersion === false) return 'File tải lên không khớp tài liệu gốc';
-  if (result.checks.uploadedFileMatchesVersion === true) return 'File khớp bản gốc, nhưng xác minh blockchain chưa đạt';
+  if (uploadedFileMatches(result) === false) return 'File tải lên không khớp tài liệu gốc';
+  if (uploadedFileMatches(result) === true) return 'File khớp bản gốc, nhưng xác minh blockchain chưa đạt';
   return 'File tải lên chưa đạt xác minh';
+}
+
+export function uploadedFileMatches(result: DocumentVerification) {
+  return 'uploadedFileMatchesVersion' in result.checks ? result.checks.uploadedFileMatchesVersion : result.checks.uploadedFileMatchesAppendix;
+}
+export function checkDocumentAnchor(anchor: DocumentAnchor, type: 'CONTRACT_VERSION' | 'APPENDIX', id: string) {
+  const actualId = anchor.targetType === 'CONTRACT_VERSION' ? anchor.contractVersionId : anchor.appendixId;
+  if (anchor.targetType !== type || actualId !== id) throw new Error('Bản ghi blockchain không thuộc tài liệu này. Hãy tải lại dữ liệu.');
+  return anchor;
+}
+export function appendixAnchorDisabledReason(status: import('@/lib/appendices/types').AppendixStatus) {
+  if (['SIGNED', 'ACTIVE', 'EXPIRED', 'ARCHIVED'].includes(status)) return undefined;
+  if (status === 'CANCELLED') return 'Phụ lục đã huỷ không thể được ghi nhận mới trên blockchain.';
+  if (status === 'DRAFT') return 'Cần bắt đầu quy trình ký phụ lục trước.';
+  return 'Phụ lục cần được người ký hoàn tất trước.';
 }

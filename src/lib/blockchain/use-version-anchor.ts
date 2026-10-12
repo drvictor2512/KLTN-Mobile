@@ -1,27 +1,28 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ApiError } from '@/lib/api/api-error';
-import { getAnchorBatch, getLatestContractVersionAnchor } from './api';
-import { blockchainError, checkVersionAnchor, pendingAnchor } from './utils';
-import type { VersionAnchor } from './types';
+import { getAnchorBatch, getLatestAppendixAnchor, getLatestContractVersionAnchor } from './api';
+import { blockchainError, checkDocumentAnchor, pendingAnchor } from './utils';
+import type { DocumentAnchor } from './types';
 
-export function useVersionAnchor(versionId: string) {
-  const [anchor, setAnchor] = useState<VersionAnchor | null>(null);
+export function useDocumentAnchor(type: 'CONTRACT_VERSION' | 'APPENDIX', versionId: string) {
+  const [anchor, setAnchor] = useState<DocumentAnchor | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   useFocusEffect(useCallback(() => {
     const controller = new AbortController();
     setLoading(true); setError('');
-    void getLatestContractVersionAnchor(versionId, controller.signal).then(value => {
-      if (!controller.signal.aborted) setAnchor(checkVersionAnchor(value, versionId));
+    const request = type === 'CONTRACT_VERSION' ? getLatestContractVersionAnchor(versionId, controller.signal) : getLatestAppendixAnchor(versionId, controller.signal);
+    void request.then(value => {
+      if (!controller.signal.aborted) setAnchor(checkDocumentAnchor(value, type, versionId));
     }).catch(cause => {
       if (controller.signal.aborted) return;
       if (cause instanceof ApiError && cause.status === 404) setAnchor(null);
       else setError(blockchainError(cause));
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [versionId, revision]));
+  }, [type, versionId, revision]));
   const batchId = anchor?.id;
   const pending = pendingAnchor(anchor);
   useFocusEffect(useCallback(() => {
@@ -31,7 +32,7 @@ export function useVersionAnchor(versionId: string) {
     const poll = async () => {
       let again = true;
       try {
-        const result = checkVersionAnchor(await getAnchorBatch(batchId, controller.signal), versionId);
+        const result = checkDocumentAnchor(await getAnchorBatch(batchId, controller.signal), type, versionId);
         if (controller.signal.aborted) return;
         setAnchor(result); setError(''); again = pendingAnchor(result);
       } catch (cause) { if (!controller.signal.aborted) setError(blockchainError(cause)); }
@@ -39,8 +40,10 @@ export function useVersionAnchor(versionId: string) {
     };
     void poll();
     return () => { controller.abort(); if (timer) clearTimeout(timer); };
-  }, [batchId, pending, versionId]));
+  }, [batchId, pending, type, versionId]));
   const refresh = useCallback(() => setRevision(value => value + 1), []);
-  const accept = useCallback((value: VersionAnchor) => { setAnchor(checkVersionAnchor(value, versionId)); setError(''); }, [versionId]);
+  const accept = useCallback((value: DocumentAnchor) => { setAnchor(checkDocumentAnchor(value, type, versionId)); setError(''); }, [type, versionId]);
   return { anchor, loading, error, refresh, accept };
 }
+
+export function useVersionAnchor(versionId: string) { return useDocumentAnchor('CONTRACT_VERSION', versionId); }

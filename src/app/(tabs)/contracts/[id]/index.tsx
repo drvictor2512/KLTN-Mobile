@@ -8,6 +8,7 @@ import { Card, Screen, SecondaryButton, StatusBadge } from '@/components/contrac
 import { getContract, deleteContract } from '@/lib/contracts/api';
 import { useContractResource, errorMessage } from '@/lib/contracts/use-contract-resource';
 import { ContractApiState } from '@/components/contracthub/contract-api-state';
+import { FinalArtifactCard } from '@/components/contracts/final-artifact-card';
 import { replace, navigate } from '@/lib/navigate';
 
 export default function ContractDetailScreen() {
@@ -166,6 +167,7 @@ export default function ContractDetailScreen() {
           </Pressable>
         </View>
       </Card>
+      {contract.finalizationStatus !== 'NOT_STARTED' ? <FinalArtifactCard key={contract.id} targetType="contract" documentId={contract.id} documentLabel={'hợp đồng ' + contract.code} finalizationStatus={contract.finalizationStatus} finalizationAttempts={contract.finalizationAttempts} finalizationError={contract.finalizationError} onGenerationSettled={resource.retry} /> : null}
     </Screen>
   );
 }

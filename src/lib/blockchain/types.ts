@@ -1,6 +1,6 @@
 export type AnchorStatus = 'PENDING' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED';
-export interface VersionAnchor {
-  id: string; targetType: 'CONTRACT_VERSION'; contractVersionId: string; appendixId: null;
+interface AnchorBase {
+  id: string; finalArtifactId: string | null;
   merkleRoot: string; strategy: 'INDIVIDUAL' | 'FIXED_BATCH' | 'ADAPTIVE_BATCH'; status: AnchorStatus; itemCount: number;
   txHash: string | null; gasUsed: string | null; blockNumber: string | null;
   networkKey: string | null; chainId: string | null; contractAddress: string | null;
@@ -19,3 +19,12 @@ export interface VersionVerification {
     transactionConfirmed: boolean; onChainRootMatches: boolean;
   };
 }
+
+export type VersionAnchor = AnchorBase & { targetType: 'CONTRACT_VERSION'; contractVersionId: string; appendixId: null };
+export type AppendixAnchor = AnchorBase & { targetType: 'APPENDIX'; contractVersionId: null; appendixId: string };
+export type DocumentAnchor = VersionAnchor | AppendixAnchor;
+export interface AppendixVerification extends Omit<VersionVerification, 'contractVersionId' | 'checks'> {
+  appendixId: string;
+  checks: Omit<VersionVerification['checks'], 'uploadedFileMatchesVersion'> & { uploadedFileMatchesAppendix: boolean | null };
+}
+export type DocumentVerification = VersionVerification | AppendixVerification;

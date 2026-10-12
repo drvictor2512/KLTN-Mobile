@@ -5,17 +5,26 @@ import * as DocumentPicker from 'expo-document-picker';
 import { ShieldCheck, Upload } from 'lucide-react-native';
 import { Card, PrimaryButton, SecondaryButton } from '@/components/contracthub/ui';
 import { SigningConfirmation } from '@/components/signing/confirmation-dialog';
-import { anchorContract, verifyContractVersion, verifyContractVersionFile } from '@/lib/blockchain/api';
-import { blockchainError, chainTimestamp, contractAnchorDisabledReason, pendingAnchor, uncertainAnchorError, verificationLabel } from '@/lib/blockchain/utils';
-import { useVersionAnchor } from '@/lib/blockchain/use-version-anchor';
+import { anchorAppendix, anchorContract, verifyAppendix, verifyAppendixFile, verifyContractVersion, verifyContractVersionFile } from '@/lib/blockchain/api';
+import { appendixAnchorDisabledReason, blockchainError, chainTimestamp, contractAnchorDisabledReason, pendingAnchor, uncertainAnchorError, uploadedFileMatches, verificationLabel } from '@/lib/blockchain/utils';
+import { useDocumentAnchor } from '@/lib/blockchain/use-version-anchor';
 import { validateDocument } from '@/lib/contracts/api';
 import type { Contract, ContractVersion } from '@/lib/contracts/types';
-import type { VersionAnchor, VersionVerification } from '@/lib/blockchain/types';
+import type { DocumentAnchor, DocumentVerification } from '@/lib/blockchain/types';
 
 export function ContractVersionBlockchain({ contract, version }: { contract: Contract; version: ContractVersion }) {
-  const anchor = useVersionAnchor(version.id);
+  return <DocumentBlockchain type="CONTRACT_VERSION" documentId={version.id} contractId={contract.id} label={'phiên bản ' + version.versionNumber} fileHash={version.fileHash}
+    policyReason={contract.signingVersionId !== version.id ? 'Chỉ phiên bản ký đã cố định được ghi nhận blockchain.' : contractAnchorDisabledReason(contract.status)} />;
+}
+export function AppendixBlockchain({ appendix }: { appendix: import('@/lib/appendices/types').Appendix }) {
+  return <DocumentBlockchain type="APPENDIX" documentId={appendix.id} contractId={appendix.contractId} label={'phụ lục ' + appendix.code} fileHash={appendix.fileHash} policyReason={appendixAnchorDisabledReason(appendix.status)} />;
+}
+function DocumentBlockchain({ type, documentId, contractId, label, fileHash, policyReason }: {
+  type: 'CONTRACT_VERSION' | 'APPENDIX'; documentId: string; contractId: string; label: string; fileHash: string; policyReason?: string;
+}) {
+  const anchor = useDocumentAnchor(type, documentId);
   const [file, setFile] = useState<DocumentPicker.DocumentPickerAsset>();
-  const [result, setResult] = useState<VersionVerification>();
+  const [result, setResult] = useState<DocumentVerification>();
   const [busy, setBusy] = useState<'anchor' | 'stored' | 'file' | 'pick' | ''>('');
   const [error, setError] = useState('');
   const [dialogError, setDialogError] = useState('');
@@ -31,10 +40,9 @@ export function ContractVersionBlockchain({ contract, version }: { contract: Con
     const controller = new AbortController(); active.current = controller; lock.current = false; setBusy('');
     return () => controller.abort();
   }, []));
-  const disabledReason = contract.signingVersionId !== version.id ? 'Chỉ phiên bản ký đã cố định được ghi nhận blockchain.'
-    : anchor.anchor?.status === 'CONFIRMED' ? 'Phiên bản này đã được ghi nhận trên blockchain.'
+  const disabledReason = anchor.anchor?.status === 'CONFIRMED' ? 'Tài liệu này đã được ghi nhận trên blockchain.'
     : pendingAnchor(anchor.anchor) ? 'Giao dịch blockchain đang được xử lý.'
-    : uncertain ? 'Hãy kiểm tra trạng thái và xác minh trước khi gửi lại.' : contractAnchorDisabledReason(contract.status);
+    : uncertain ? 'Hãy kiểm tra trạng thái và xác minh trước khi gửi lại.' : policyReason;
   const controllerForAction = () => {
     const controller = active.current;
     return !lock.current && controller && !controller.signal.aborted ? controller : null;
@@ -57,9 +65,9 @@ export function ContractVersionBlockchain({ contract, version }: { contract: Con
     }
     lock.current = true; setBusy(uploaded ? 'file' : 'stored'); setError(''); setResult(undefined);
     try {
-      const verified = uploaded ? await verifyContractVersionFile(version.id, file!, controller.signal) : await verifyContractVersion(version.id, controller.signal);
+      const verified = uploaded ? (type === 'CONTRACT_VERSION' ? await verifyContractVersionFile(documentId, file!, controller.signal) : await verifyAppendixFile(documentId, file!, controller.signal)) : (type === 'CONTRACT_VERSION' ? await verifyContractVersion(documentId, controller.signal) : await verifyAppendix(documentId, controller.signal));
       if (controller.signal.aborted) return;
-      if (verified.contractVersionId !== version.id || verified.contractId !== contract.id) throw new Error('Kết quả xác minh không thuộc phiên bản này.');
+      if (('contractVersionId' in verified ? verified.contractVersionId : verified.appendixId) !== documentId || verified.contractId !== contractId) throw new Error('Kết quả xác minh không thuộc phiên bản này.');
       setResult(verified); setUncertain(false); anchor.refresh();
     } catch (cause) { if (!controller.signal.aborted) setError(blockchainError(cause)); }
     finally { if (active.current === controller && !controller.signal.aborted) { lock.current = false; setBusy(''); } }
@@ -69,9 +77,9 @@ export function ContractVersionBlockchain({ contract, version }: { contract: Con
     if (disabledReason || anchor.loading || anchor.error) { setDialogError(disabledReason ?? 'Hãy tải lại trạng thái blockchain trước khi gửi.'); return; }
     lock.current = true; setBusy('anchor'); setDialogError(''); setResult(undefined);
     try {
-      const batch = await anchorContract(contract.id, controller.signal);
+      const batch = type === 'CONTRACT_VERSION' ? await anchorContract(contractId, controller.signal) : await anchorAppendix(documentId, controller.signal);
       if (controller.signal.aborted) return;
-      if (batch.contractVersionId !== version.id || batch.targetType !== 'CONTRACT_VERSION') {
+      if (batch.targetType !== type || (batch.targetType === 'CONTRACT_VERSION' ? batch.contractVersionId : batch.appendixId) !== documentId) {
         setUncertain(true); throw new Error('Giao dịch trả về không thuộc phiên bản đang xem. Hãy tải lại hợp đồng và trạng thái blockchain.');
       }
       anchor.accept(batch); setConfirmOpen(false); setUncertain(false);
@@ -83,9 +91,9 @@ export function ContractVersionBlockchain({ contract, version }: { contract: Con
   return <View className="gap-4">
     <Card className="gap-3">
       <Text className="text-sm font-bold text-slate-900">Xác thực và blockchain</Text>
-      <Text className="text-xs text-slate-500">Ghi nhận phiên bản {version.versionNumber} bằng SHA-256 đã lưu hoặc kiểm tra tính toàn vẹn với dữ liệu blockchain.</Text>
+      <Text className="text-xs text-slate-500">Ghi nhận {label} bằng SHA-256 đã lưu hoặc kiểm tra tính toàn vẹn với dữ liệu blockchain.</Text>
       {anchor.loading ? <ActivityIndicator color="#0052cc" /> : null}
-      {anchor.error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{anchor.error}</Text> : !anchor.loading && !anchor.anchor ? <Text className="text-xs text-slate-500">Phiên bản chưa có bản ghi blockchain.</Text> : null}
+      {anchor.error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{anchor.error}</Text> : !anchor.loading && !anchor.anchor ? <Text className="text-xs text-slate-500">Tài liệu chưa có bản ghi blockchain.</Text> : null}
       <SecondaryButton label="Kiểm tra lại trạng thái blockchain" onPress={refresh} />
       <PrimaryButton label={busy === 'stored' ? 'Đang xác minh...' : 'Xác minh dữ liệu lưu'} icon={ShieldCheck} disabled={Boolean(busy)} onPress={() => void verify(false)} />
       <PrimaryButton label={busy === 'anchor' ? 'Đang gửi giao dịch...' : 'Ghi nhận blockchain'} disabled={Boolean(busy) || anchor.loading || Boolean(anchor.error) || Boolean(disabledReason)} onPress={() => { if (!lock.current) { setDialogError(''); setConfirmOpen(true); } }} />
@@ -101,31 +109,31 @@ export function ContractVersionBlockchain({ contract, version }: { contract: Con
     {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
     {anchor.anchor ? <AnchorResult result={anchor.anchor} /> : null}
     {result ? <VerificationResult result={result} /> : null}
-    {confirmOpen ? <SigningConfirmation title={'Ghi nhận phiên bản ' + version.versionNumber + ' trên blockchain?'} error={dialogError} busy={busy === 'anchor'} disabled={Boolean(disabledReason) || anchor.loading || Boolean(anchor.error)} onClose={() => { if (!lock.current) setConfirmOpen(false); }} onConfirm={() => void submitAnchor()}>
-      <Text className="text-xs text-slate-600">Hệ thống dùng SHA-256 đã lưu để tạo Merkle root và gửi giao dịch. Nội dung tài liệu không được đưa trực tiếp lên blockchain.</Text><Text selectable className="font-mono text-[11px] text-slate-500">{version.fileHash}</Text><Text className="text-xs text-amber-700">Giao dịch không nên gửi lặp lại. Nếu hết thời gian chờ, hãy kiểm tra trạng thái và xác minh trước khi thử lại.</Text>
+    {confirmOpen ? <SigningConfirmation title={'Ghi nhận ' + label + ' trên blockchain?'} error={dialogError} busy={busy === 'anchor'} disabled={Boolean(disabledReason) || anchor.loading || Boolean(anchor.error)} onClose={() => { if (!lock.current) setConfirmOpen(false); }} onConfirm={() => void submitAnchor()}>
+      <Text className="text-xs text-slate-600">Hệ thống dùng SHA-256 đã lưu để tạo Merkle root và gửi giao dịch. Nội dung tài liệu không được đưa trực tiếp lên blockchain.</Text><Text selectable className="font-mono text-[11px] text-slate-500">{fileHash}</Text><Text className="text-xs text-amber-700">Giao dịch không nên gửi lặp lại. Nếu hết thời gian chờ, hãy kiểm tra trạng thái và xác minh trước khi thử lại.</Text>
     </SigningConfirmation> : null}
   </View>;
 }
 function Value({ label, value }: { label: string; value?: string | number | null }) {
   return <View className="gap-1"><Text className="text-[11px] text-slate-500">{label}</Text><Text selectable className="font-mono text-xs text-slate-700">{value ?? 'Chưa ghi nhận'}</Text></View>;
 }
-function AnchorResult({ result }: { result: VersionAnchor }) {
+function AnchorResult({ result }: { result: DocumentAnchor }) {
   const labels = { PENDING: 'Đang chuẩn bị', SUBMITTED: 'Đã gửi giao dịch', CONFIRMED: 'Đã xác nhận', FAILED: 'Không thành công' };
   const strategies = { INDIVIDUAL: 'Ghi nhận riêng lẻ', FIXED_BATCH: 'Lô cố định', ADAPTIVE_BATCH: 'Lô thích ứng' };
   return <Card className="gap-3"><Text className="text-sm font-bold text-slate-900">Kết quả ghi nhận blockchain</Text><Text className={result.status === 'CONFIRMED' ? 'text-xs font-semibold text-emerald-700' : result.status === 'FAILED' ? 'text-xs font-semibold text-rose-600' : 'text-xs font-semibold text-brand'}>{labels[result.status]}</Text>
     <Value label="Chiến lược" value={strategies[result.strategy]} /><Value label="Số block" value={result.blockNumber} /><Value label="Gas đã dùng" value={result.gasUsed} /><Value label="Mạng / Chain ID" value={result.networkKey && result.chainId ? result.networkKey + ' / ' + result.chainId : null} /><Value label="Confirmations" value={result.observedConfirmations + '/' + result.requiredConfirmations} /><Value label="Thời điểm xác nhận" value={result.confirmedAt ? new Date(result.confirmedAt).toLocaleString('vi-VN') : null} />
-    <Value label="Merkle root" value={result.merkleRoot} /><Value label="Transaction hash" value={result.txHash} /><Value label="Contract registry" value={result.contractAddress} />
+    <Value label="Merkle root" value={result.merkleRoot} /><Value label="Transaction hash" value={result.txHash} />{result.finalArtifactId ? <Value label="ID PDF bằng chứng ký cuối" value={result.finalArtifactId} /> : null}<Value label="Contract registry" value={result.contractAddress} />
     {result.errorMessage ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{result.failureCode ? result.failureCode + ': ' : ''}{result.errorMessage}</Text> : null}
   </Card>;
 }
 function Check({ label, value }: { label: string; value: boolean | null }) {
   return <View className="flex-row items-start justify-between gap-3"><Text className="flex-1 text-xs text-slate-600">{label}</Text><Text className={`text-xs font-semibold ${value === true ? 'text-emerald-700' : value === false ? 'text-rose-600' : 'text-slate-500'}`}>{value === true ? 'Đạt' : value === false ? 'Không đạt' : 'Chưa đối chiếu'}</Text></View>;
 }
-function VerificationResult({ result }: { result: VersionVerification }) {
+function VerificationResult({ result }: { result: DocumentVerification }) {
   const uploaded = result.uploadedFileHash !== null;
   return <Card className="gap-3"><Text className="text-sm font-bold text-slate-900">{uploaded ? 'Kết quả đối chiếu file và blockchain' : 'Kết quả xác minh bản ghi gốc'}</Text><Text className={`text-xs font-semibold ${result.verified ? 'text-emerald-700' : 'text-rose-600'}`}>{verificationLabel(result)}</Text>
     <Text className="text-xs font-semibold text-slate-800">File bạn tải lên</Text><Text className="text-xs text-slate-500">{uploaded ? 'Các mục này đánh giá file vừa chọn.' : 'Chưa có file nào được tải lên. Kết quả bản ghi gốc chưa xác nhận bản tài liệu bạn đang giữ.'}</Text>
-    <Check label="File tải lên khớp phiên bản gốc" value={result.checks.uploadedFileMatchesVersion} />{uploaded ? <Check label="File tải lên khớp Merkle proof" value={result.checks.merkleProofValid} /> : null}
+    <Check label="File tải lên khớp tài liệu gốc" value={uploadedFileMatches(result)} />{uploaded ? <Check label="File tải lên khớp Merkle proof" value={result.checks.merkleProofValid} /> : null}
     <Text className="text-xs font-semibold text-slate-800">Bản ghi gốc và blockchain</Text><Text className="text-xs text-slate-500">Các mục Đạt ở đây xác nhận hash đã lưu và giao dịch; chúng không có nghĩa file tải lên đã khớp.</Text>
     <Check label="Hash tài liệu gốc khớp anchor" value={result.checks.fileHashMatchesAnchor} />{!uploaded ? <Check label="Merkle proof của bản ghi gốc hợp lệ" value={result.checks.merkleProofValid} /> : null}<Check label="Giao dịch đã xác nhận" value={result.checks.transactionConfirmed} /><Check label="Merkle root trên chain khớp" value={result.checks.onChainRootMatches} />
     <Value label="SHA-256 tài liệu gốc đã lưu" value={result.fileHash} />{uploaded ? <Value label="SHA-256 file tải lên" value={result.uploadedFileHash} /> : null}<Value label="Merkle root" value={result.merkleRoot} /><Value label="Transaction hash" value={result.txHash} /><Value label="Batch trên chain" value={result.chainBatchId} /><Value label="Thời điểm trên chain" value={chainTimestamp(result.chainTimestamp)} /><Value label="Địa chỉ thực thi" value={result.executor} />
