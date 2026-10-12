@@ -13,11 +13,12 @@ import { useAuth } from './auth-context';
  */
 export function AuthGate({ children }: PropsWithChildren) {
   const { status } = useAuth();
-  const segments = useSegments();
+  const segments = useSegments() as string[];
   const router = useRouter();
+  const inAdminGroup = segments[0] === '(tabs)' && segments[1] === 'admin';
 
   useEffect(() => {
-    if (status === 'loading') return;
+    if (status === 'loading' || (inAdminGroup && status === 'error')) return;
 
     const rootSegment = segments[0] as string | undefined;
     const inAuthGroup = rootSegment === '(auth)';
@@ -31,10 +32,11 @@ export function AuthGate({ children }: PropsWithChildren) {
     if (status !== 'authenticated' && inProtectedGroup) {
       router.replace('/(auth)/login');
     }
-  }, [status, segments, router]);
+  }, [status, segments, router, inAdminGroup]);
 
   // Do not mount protected screens (and their API effects) before redirecting.
-  if (segments[0] === '(tabs)' && status !== 'authenticated') return null;
+  if (segments[0] === '(tabs)' && status !== 'authenticated' &&
+      !(inAdminGroup && (status === 'loading' || status === 'error'))) return null;
 
   return <>{children}</>;
 }

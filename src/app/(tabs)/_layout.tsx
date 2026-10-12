@@ -10,6 +10,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="to-sign" options={{ title: 'Cần ký' }} />
       <Tabs.Screen name="partners" options={{ title: 'Đối tác' }} />
       <Tabs.Screen name="profile" options={{ title: 'Hồ sơ', href: null }} />
+      <Tabs.Screen name="admin" options={{ title: 'Quản trị', href: null }} />
     </Tabs>
   );
 }
