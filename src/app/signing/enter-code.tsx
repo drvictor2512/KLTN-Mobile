@@ -50,7 +50,7 @@ export default function EnterCodeScreen() {
   };
   return <GuestShell step={0}><View className="gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-md">
     <View className="h-10 w-10 items-center justify-center rounded-xl border border-blue-100 bg-blue-50"><KeyRound size={20} color="#0052cc" /></View>
-    <View><Text className="text-base font-bold text-slate-900">Xác nhận lời mời ký</Text><Text className="mt-1 text-[13px] leading-normal text-slate-500">Dán mã hoặc liên kết trong lời mời được người quản lý hợp đồng gửi cho bạn để yêu cầu OTP.</Text></View>
+    <View><Text className="text-base font-bold text-slate-900">Xác nhận lời mời ký</Text><Text className="mt-1 text-[13px] leading-normal text-slate-500">Dán mã hoặc liên kết trong lời mời được người quản lý tài liệu gửi cho bạn để yêu cầu OTP.</Text></View>
     <Field label="Mã lời mời" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} secureTextEntry readOnly={busy} placeholder="Nhập mã lời mời ký..." hint="Mã có từ 32 đến 256 ký tự và phân biệt chữ hoa, chữ thường." />
     {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
     <PrimaryButton icon={KeyRound} label={busy ? 'Đang yêu cầu OTP...' : 'Yêu cầu OTP'} disabled={busy || session.loading} onPress={() => void request()} />

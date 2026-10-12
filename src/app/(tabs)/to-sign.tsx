@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { FileCheck, FileText, Info, PenLine, RefreshCw } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
@@ -8,7 +8,7 @@ import { Card, EmptyState, PrimaryButton, Screen, SecondaryButton } from '@/comp
 import { RegisteredSignDialog } from '@/components/signing/registered-sign-dialog';
 import { SigningDocumentViewer } from '@/components/signing/document-viewer';
 import { listMyAssignments, getMySummary } from '@/lib/signing/api';
-import { canSignContract, prioritizeAssignments, signerLabel, signingError } from '@/lib/signing/utils';
+import { canSignAsRegistered, prioritizeAssignments, signerLabel, signingError } from '@/lib/signing/utils';
 import { useSigningResource } from '@/lib/signing/use-signing-resource';
 import type { SigningAssignment } from '@/lib/signing/types';
 
@@ -71,12 +71,12 @@ export default function ToSignScreen() {
         <Text className="text-sm font-bold text-slate-900">{signer.document?.title ?? 'Tài liệu chưa sẵn sàng'}</Text>
         <Text className="text-xs text-slate-600">{signerLabel(signer)} · {signer.signerRole ?? signer.fullName}</Text>
         {signer.document ? <View className="gap-1 rounded-lg bg-slate-50 p-3">
-          <Text className="text-[11px] text-slate-500">{signer.document.type === 'CONTRACT' ? 'Phiên bản ' + (signer.document.versionNumber ?? '—') : 'Phụ lục'}</Text>
+          <Text className="text-[11px] text-slate-500">{signer.document.type === 'CONTRACT' ? 'Phiên bản ' + (signer.document.versionNumber ?? '—') : 'Phụ lục · Hợp đồng ' + signer.document.contractCode}</Text>
           <Text selectable className="font-mono text-[11px] text-slate-600">{signer.document.fileHash}</Text>
         </View> : null}
-        {canSignContract(signer) ? <PrimaryButton label="Ký hợp đồng" icon={PenLine} onPress={() => setSelected(signer)} /> : <Text className="text-xs text-slate-500">{signer.canSignReason ?? (signer.document?.type === 'APPENDIX' ? 'Lượt ký phụ lục chưa được hỗ trợ trên Mobile.' : signer.assignmentState === 'CONFIGURED' ? 'Hợp đồng chưa được mở để ký.' : '')}</Text>}
+        {canSignAsRegistered(signer) ? <PrimaryButton label={signer.appendixId ? 'Ký phụ lục' : 'Ký hợp đồng'} icon={PenLine} onPress={() => setSelected(signer)} /> : <Text className="text-xs text-slate-500">{signer.canSignReason ?? (signer.assignmentState === 'CONFIGURED' ? 'Tài liệu chưa được mở để ký.' : '')}</Text>}
         {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
-        {signer.status === 'SIGNED' && signer.appendixId === null && signer.document?.type === 'CONTRACT' ? <SignedDocument signer={signer} /> : null}
+        {signer.status === 'SIGNED' && signer.document ? <SignedDocument signer={signer} /> : null}
       </Card>)}
       {data && data.list.totalPages > 1 ? <View className="flex-row items-center justify-between gap-2">
         <PrimaryButton label="Trang trước" disabled={page <= 1} onPress={() => setPage(page - 1)} />
@@ -85,7 +85,7 @@ export default function ToSignScreen() {
       </View> : null}
     </>}
     {selected ? <RegisteredSignDialog key={selected.id} signer={selected} onClose={() => setSelected(undefined)}
-      onSigned={() => { setSelected(undefined); Toast.show({ type: 'success', text1: 'Đã ký hợp đồng thành công.' }); resource.retry(); }} /> : null}
+      onSigned={() => { setSelected(undefined); Toast.show({ type: 'success', text1: 'Đã ký tài liệu thành công.' }); resource.retry(); }} /> : null}
   </Screen>;
 }
 

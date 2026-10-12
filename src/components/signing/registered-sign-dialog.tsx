@@ -1,10 +1,10 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Modal, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Check, FileSignature } from 'lucide-react-native';
 import { Card, PrimaryButton, Screen, SecondaryButton } from '@/components/contracthub/ui';
 import { SigningDocumentViewer } from './document-viewer';
-import { canSignContract, signingError, validateSignature } from '@/lib/signing/utils';
+import { canSignAsRegistered, signingError, validateSignature } from '@/lib/signing/utils';
 import { signAsRegistered } from '@/lib/signing/api';
 import type { SigningAssignment } from '@/lib/signing/types';
 
@@ -34,7 +34,7 @@ export function RegisteredSignDialog({ signer, onClose, onSigned }: {
   };
   const submit = async () => {
     if (submitting.current || picking.current) return;
-    if (!canSignContract(signer)) { setError('Lượt ký này chưa cho phép ký bằng tài khoản.'); return; }
+    if (!canSignAsRegistered(signer)) { setError('Lượt ký này chưa cho phép ký bằng tài khoản.'); return; }
     if (!ready) { setError('Bạn cần mở đúng tài liệu trước khi ký.'); return; }
     if (!signature) { setError('Vui lòng chọn ảnh chữ ký.'); return; }
     if (!consent) { setError('Bạn phải xác nhận đồng ý ký tài liệu này.'); return; }
@@ -48,14 +48,15 @@ export function RegisteredSignDialog({ signer, onClose, onSigned }: {
   };
   const document = signer.document;
   return <Modal visible animationType="slide" onRequestClose={close}>
-    <Screen header={<View className="border-b border-slate-200 px-4 py-3"><Text className="text-base font-bold text-slate-900">Ký hợp đồng</Text></View>}
+    <Screen header={<View className="border-b border-slate-200 px-4 py-3"><Text className="text-base font-bold text-slate-900">{signer.appendixId ? 'Ký phụ lục' : 'Ký hợp đồng'}</Text></View>}
       footer={<View className="gap-2 border-t border-slate-200 bg-white px-4 py-3">
-        <PrimaryButton label={busy ? 'Đang ký...' : 'Xác nhận ký'} icon={FileSignature} disabled={!ready || busy || choosing || !canSignContract(signer)} onPress={() => void submit()} />
+        <PrimaryButton label={busy ? 'Đang ký...' : 'Xác nhận ký'} icon={FileSignature} disabled={!ready || busy || choosing || !canSignAsRegistered(signer)} onPress={() => void submit()} />
         <SecondaryButton label="Huỷ" onPress={close} />
       </View>}>
       <Card className="gap-2">
         <Text className="text-sm font-bold text-slate-900">{document?.title}</Text>
-        <Text className="text-xs font-semibold text-brand">{document?.code} · Phiên bản {document?.versionNumber ?? '—'}</Text>
+        <Text className="text-xs font-semibold text-brand">{document?.code}{document?.type === 'CONTRACT' ? ' · Phiên bản ' + (document.versionNumber ?? '—') : ' · Phụ lục'}</Text>
+        {document?.type === 'APPENDIX' ? <Text className="text-xs text-slate-500">Hợp đồng: {document.contractCode} · {document.contractTitle}</Text> : null}
         <Text className="text-xs text-slate-500">Tư cách ký: {signer.signerRole ?? signer.fullName}</Text>
         <Text selectable className="font-mono text-xs text-slate-600">{document?.fileHash}</Text>
       </Card>

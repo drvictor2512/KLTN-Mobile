@@ -6,6 +6,7 @@ import { BackBar } from '@/components/contracthub/headers';
 import { Card, PrimaryButton, Screen, SecondaryButton, StatusBadge } from '@/components/contracthub/ui';
 import { ContractApiState } from '@/components/contracthub/contract-api-state';
 import { DeleteAppendixDialog } from '@/components/appendices/delete-appendix-dialog';
+import { AppendixSigners } from '@/components/appendices/appendix-signers';
 import { getAppendix } from '@/lib/appendices/api';
 import { appendixChangesDisabledReason, appendixDate, appendixError, canChangeAppendix } from '@/lib/appendices/utils';
 import { useAppendixResource } from '@/lib/appendices/use-appendix-resource';
@@ -37,6 +38,7 @@ export default function AppendixDetailScreen() {
       <SecondaryButton label="Mở tài liệu phụ lục" onPress={() => void openFile()} />
       {canChange ? <><PrimaryButton label="Chỉnh sửa phụ lục" icon={Pencil} onPress={() => navigate('/contracts/' + id + '/appendices/' + appendix.id + '/edit')} /><SecondaryButton label="Xoá phụ lục" icon={Trash2} onPress={() => setDeleting(true)} /></> : <Text className="text-xs text-amber-700">{disabledReason}</Text>}
     </Card>
+    <AppendixSigners contract={contract} appendix={appendix} onStarted={resource.retry} />
     {deleting ? <DeleteAppendixDialog appendix={appendix} contractStatus={contract.status} onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); router.dismissTo(('/contracts/' + id + '/appendix') as Href); }} /> : null}
   </Screen>;
 }

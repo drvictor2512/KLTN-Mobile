@@ -15,7 +15,7 @@ export function InvitationDialog({ invitation, signerName, onClose }: {
     try {
       if (Platform.OS === 'web') {
         await navigator.clipboard.writeText(link); setMessage('Đã sao chép liên kết.');
-      } else await Share.share({ message: link, title: 'Lời mời ký hợp đồng' });
+      } else await Share.share({ message: link, title: 'Lời mời ký tài liệu' });
     } catch { setMessage('Không thể chia sẻ tự động. Bạn có thể sao chép mã hoặc liên kết bên dưới.'); }
     finally { setBusy(false); }
   };

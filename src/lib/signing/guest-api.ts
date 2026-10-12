@@ -20,9 +20,11 @@ export function validGuestAuthorization(value: unknown): value is GuestSigningAu
   const a = value as GuestSigningAuthorization;
   return typeof a.guestSigningToken === 'string' && !!a.guestSigningToken && typeof a.signerId === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(a.signerId) &&
-    typeof a.contractId === 'string' && !!a.contractId && a.appendixId === null &&
+    typeof a.contractId === 'string' && !!a.contractId &&
     Number.isFinite(Date.parse(a.expiresAt)) && Date.parse(a.expiresAt) > Date.now() &&
-    a.document?.type === 'CONTRACT' && a.document.contractId === a.contractId &&
+    a.document?.contractId === a.contractId &&
+    ((a.document.type === 'CONTRACT' && a.appendixId === null && a.document.id === a.contractId) ||
+      (a.document.type === 'APPENDIX' && typeof a.appendixId === 'string' && !!a.appendixId && a.document.id === a.appendixId)) &&
     typeof a.document.code === 'string' && typeof a.document.title === 'string' && typeof a.document.fileHash === 'string';
 }
 export async function requestGuestOtp(value: string) {
@@ -32,7 +34,6 @@ export async function verifyGuestOtp(value: string, code: string) {
   const otp = code.trim();
   if (!/^\d{6}$/.test(otp)) throw new Error('OTP phải gồm đúng 6 chữ số.');
   const authorization = (await unauthenticatedApiClient.post<GuestSigningAuthorization>('/guest-signing/otp/verify', { invitationToken: invitationToken(value), otp })).data;
-  if (authorization.document?.type !== 'CONTRACT' || authorization.appendixId !== null) throw new Error('Mobile hiện chỉ hỗ trợ ký hợp đồng.');
   if (!validGuestAuthorization(authorization)) throw new Error('Phiên ký không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu OTP mới.');
   return authorization;
 }

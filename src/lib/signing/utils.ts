@@ -20,11 +20,18 @@ export function canSignContract(signer: SigningAssignment) {
   return signer.canSign && signer.userId !== null && signer.status === 'PENDING' &&
     signer.appendixId === null && signer.document?.type === 'CONTRACT';
 }
+export function canSignAsRegistered(signer: SigningAssignment) {
+  return signer.canSign && signer.document !== null && signer.userId !== null && signer.status === 'PENDING';
+}
 export function prioritizeAssignments(items: SigningAssignment[]) {
-  return [...items.filter(canSignContract), ...items.filter(item => !canSignContract(item))];
+  return [...items.filter(canSignAsRegistered), ...items.filter(item => !canSignAsRegistered(item))];
 }
 export function signingError(error: unknown) {
   const messages: Record<string, string> = {
+    APPENDIX_NOT_FOUND: 'Không tìm thấy phụ lục hoặc bạn không có quyền truy cập.',
+    APPENDIX_NOT_EDITABLE: 'Danh sách người ký chỉ có thể thay đổi khi phụ lục còn là bản nháp.',
+    CONTRACT_APPENDICES_NOT_EDITABLE: 'Không thể thay đổi người ký phụ lục khi hợp đồng đang ký, đã huỷ hoặc đã lưu trữ.',
+    APPENDIX_SIGNING_NOT_OPEN: 'Phụ lục hiện chưa mở để ký.',
     SIGNER_INVITATION_NOT_REQUIRED: 'Người ký có tài khoản không cần lời mời dành cho khách.',
     SIGNER_NOT_FOUND: 'Không tìm thấy người ký hoặc bạn không có quyền truy cập.',
     SIGNER_ALREADY_EXISTS: 'Email này đã là người ký của tài liệu.',

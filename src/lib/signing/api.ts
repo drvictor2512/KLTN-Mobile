@@ -11,10 +11,19 @@ function uuid(id: string) {
 export async function listContractSigners(id: string) {
   return (await apiClient.get<Signer[]>(`/contracts/${uuid(id)}/signers`)).data;
 }
+export async function listAppendixSigners(id: string, signal?: AbortSignal) {
+  return (await apiClient.get<Signer[]>(`/appendices/${uuid(id)}/signers`, { signal })).data;
+}
 export async function createContractSigner(id: string, payload: CreateSignerPayload) {
+  return createSignerAt(`/contracts/${uuid(id)}/signers`, payload);
+}
+export async function createAppendixSigner(id: string, payload: CreateSignerPayload) {
+  return createSignerAt(`/appendices/${uuid(id)}/signers`, payload);
+}
+async function createSignerAt(path: string, payload: CreateSignerPayload) {
   const values = signerSchema.parse({ ...payload, signerRole: payload.signerRole ?? '' });
   const signerRole = values.signerRole.trim();
-  return (await apiClient.post<CreateSignerResponse>(`/contracts/${uuid(id)}/signers`, {
+  return (await apiClient.post<CreateSignerResponse>(path, {
     fullName: values.fullName, email: values.email.toLowerCase(), ...(signerRole ? { signerRole } : {}),
   })).data;
 }
@@ -26,6 +35,9 @@ export async function removeSigner(id: string) {
 }
 export async function startContractSigning(contractId: string, versionId: string) {
   await apiClient.post(`/contracts/${uuid(contractId)}/signing/start`, { versionId: uuid(versionId) });
+}
+export async function startAppendixSigning(id: string) {
+  await apiClient.post(`/appendices/${uuid(id)}/signing/start`);
 }
 export async function listMyAssignments(params: SigningListParams, signal?: AbortSignal) {
   return (await apiClient.get<AssignmentPage>('/signers/me', { params, signal })).data;
