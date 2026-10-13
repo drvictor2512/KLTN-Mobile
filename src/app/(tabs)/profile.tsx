@@ -1,4 +1,4 @@
-﻿import { useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -22,35 +22,56 @@ import {
 import Toast from 'react-native-toast-message';
 
 import { Avatar } from '@/components/contracthub/brand';
-import { Card, Field, Screen } from '@/components/contracthub/ui';
+import { Card, Field, PrimaryButton, Screen } from '@/components/contracthub/ui';
 import { formatDate } from '@/lib/formatters';
-import { logout as logoutRequest } from '@/lib/auth/auth-api';
+import { changePassword, logout as logoutRequest } from '@/lib/auth/auth-api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { getAuthErrorMessage } from '@/lib/auth/auth-error-message';
 import { getInitials, getRoleLabel } from '@/lib/auth/user-display';
 import { goBack, navigate, replace } from '@/lib/navigate';
+import { updateCurrentUser } from '@/lib/profile/api';
+import { prepareProfileUpdate, type ProfileFieldErrors } from '@/lib/profile/schema';
+import { changePasswordSchema, type ChangePasswordFormValues } from '@/lib/auth/schemas';
 
 function PasswordField({
   label,
   placeholder,
   hint,
+  value,
+  onChangeText,
+  readOnly,
+  error,
+  autoComplete,
 }: {
   label: string;
   placeholder: string;
   hint?: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  readOnly?: boolean;
+  error?: string;
+  autoComplete: 'current-password' | 'new-password';
 }) {
   const [visible, setVisible] = useState(false);
 
   return (
+    <View className="gap-1">
     <Field
       label={label}
       placeholder={placeholder}
       hint={hint}
+      value={value}
+      onChangeText={onChangeText}
+      readOnly={readOnly}
+      maxLength={128}
+      autoComplete={autoComplete}
+      autoCorrect={false}
       secureTextEntry={!visible}
       autoCapitalize="none"
       right={
         <Pressable
-          accessibilityLabel="Hiển thị mật khẩu"
+          accessibilityLabel={visible ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
+          disabled={readOnly}
           onPress={() => setVisible((prev) => !prev)}
           className="h-10 w-10 items-center justify-center"
         >
@@ -62,6 +83,8 @@ function PasswordField({
         </Pressable>
       }
     />
+    {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
+    </View>
   );
 }
 
@@ -89,7 +112,7 @@ function InfoRow({
 }
 
 export default function ProfileScreen() {
-  const { user, endSession } = useAuth();
+  const { user, endSession, updateUser } = useAuth();
 
   const [fullName, setFullName] = useState(
     user?.fullName ?? '',
@@ -98,6 +121,95 @@ export default function ProfileScreen() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutConfirmation, setLogoutConfirmation] = useState(false);
   const logoutInProgress = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
+  const saveInProgress = useRef(false);
+  const mounted = useRef(false);
+  const saveRequest = useRef<AbortController | null>(null);
+  const [passwordValues, setPasswordValues] = useState<ChangePasswordFormValues>({
+    currentPassword: '', newPassword: '', confirmNewPassword: '',
+  });
+  const [passwordErrors, setPasswordErrors] = useState<Partial<Record<keyof ChangePasswordFormValues, string>>>({});
+  const [passwordError, setPasswordError] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const passwordInProgress = useRef(false);
+  const editPassword = (field: keyof ChangePasswordFormValues, value: string) => {
+    setPasswordValues(previous => ({ ...previous, [field]: value }));
+    setPasswordErrors(previous => ({ ...previous, [field]: undefined }));
+    setPasswordError('');
+  };
+  const submitPassword = async () => {
+    if (!user || passwordInProgress.current || saveInProgress.current || logoutInProgress.current) return;
+    setPasswordErrors({}); setPasswordError('');
+    const parsed = changePasswordSchema.safeParse(passwordValues);
+    if (!parsed.success) {
+      const errors: Partial<Record<keyof ChangePasswordFormValues, string>> = {};
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0];
+        if ((field === 'currentPassword' || field === 'newPassword' || field === 'confirmNewPassword') && !errors[field]) errors[field] = issue.message;
+      }
+      setPasswordErrors(errors);
+      return;
+    }
+    passwordInProgress.current = true; setIsChangingPassword(true);
+    try {
+      await changePassword({ currentPassword: parsed.data.currentPassword, newPassword: parsed.data.newPassword });
+      // The server revokes all sessions. Clear local credentials even if the
+      // user has left this screen while the request was in flight.
+      if (mounted.current) setPasswordValues({ currentPassword: '', newPassword: '', confirmNewPassword: '' });
+      await endSession();
+      Toast.show({ type: 'success', text1: 'Đã đổi mật khẩu. Vui lòng đăng nhập lại.' });
+      replace('/login');
+    } catch (error) {
+      if (mounted.current) setPasswordError(getAuthErrorMessage(error, 'Không thể đổi mật khẩu. Vui lòng thử lại.'));
+    } finally {
+      passwordInProgress.current = false;
+      if (mounted.current) setIsChangingPassword(false);
+    }
+  };
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      saveRequest.current?.abort();
+    };
+  }, []);
+  useEffect(() => {
+    setFullName(user?.fullName ?? '');
+    setPhone(user?.phone ?? '');
+    setFieldErrors({});
+    setProfileError('');
+  }, [user?.id, user?.fullName, user?.phone]);
+  const isDirty = !!user && (fullName !== user.fullName || phone !== (user.phone ?? ''));
+  const saveProfile = async () => {
+    if (!user || saveInProgress.current || logoutInProgress.current || passwordInProgress.current) return;
+    setFieldErrors({}); setProfileError('');
+    const prepared = prepareProfileUpdate(user, { fullName, phone });
+    if (!prepared.success) { setFieldErrors(prepared.errors); return; }
+    if (!Object.keys(prepared.payload).length) {
+      setFullName(prepared.values.fullName); setPhone(prepared.values.phone);
+      Toast.show({ type: 'info', text1: 'Không có thông tin hồ sơ nào thay đổi.' });
+      return;
+    }
+    saveInProgress.current = true; setIsSaving(true);
+    const controller = new AbortController();
+    saveRequest.current = controller;
+    try {
+      const updated = await updateCurrentUser(prepared.payload, controller.signal);
+      if (!mounted.current || controller.signal.aborted) return;
+      updateUser(updated);
+      setFullName(updated.fullName); setPhone(updated.phone ?? '');
+      Toast.show({ type: 'success', text1: 'Đã cập nhật hồ sơ.' });
+    } catch (error) {
+      if (mounted.current && !controller.signal.aborted) {
+        setProfileError(getAuthErrorMessage(error, 'Không thể cập nhật hồ sơ. Vui lòng thử lại.'));
+      }
+    } finally {
+      saveInProgress.current = false;
+      if (mounted.current) setIsSaving(false);
+    }
+  };
 
   const displayName = user?.fullName ?? '';
   const email = user?.email ?? '';
@@ -116,7 +228,7 @@ export default function ProfileScreen() {
     : '';
 
   const performLogout = async () => {
-    if (logoutInProgress.current) return;
+    if (logoutInProgress.current || saveInProgress.current || passwordInProgress.current) return;
     logoutInProgress.current = true;
     setLogoutConfirmation(false);
     setIsLoggingOut(true);
@@ -140,7 +252,7 @@ export default function ProfileScreen() {
   };
 
   const confirmLogout = () => {
-    if (!logoutInProgress.current) setLogoutConfirmation(true);
+    if (!logoutInProgress.current && !saveInProgress.current && !passwordInProgress.current) setLogoutConfirmation(true);
   };
 
   return (
@@ -276,6 +388,7 @@ export default function ProfileScreen() {
         </View>
 
         <View className="gap-4">
+          {profileError ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{profileError}</Text> : null}
           <Field
             label="Email"
             value={email}
@@ -285,24 +398,33 @@ export default function ProfileScreen() {
           <Field
             label="Họ và tên"
             value={fullName}
-            onChangeText={setFullName}
+            onChangeText={value => { setFullName(value); setFieldErrors(previous => ({ ...previous, fullName: undefined })); setProfileError(''); }}
+            maxLength={255}
+            autoComplete="name"
+            readOnly={isSaving || isLoggingOut || isChangingPassword}
           />
+          {fieldErrors.fullName ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{fieldErrors.fullName}</Text> : null}
 
           <Field
             label="Số điện thoại"
             value={phone}
-            onChangeText={setPhone}
+            onChangeText={value => { setPhone(value); setFieldErrors(previous => ({ ...previous, phone: undefined })); setProfileError(''); }}
             keyboardType="phone-pad"
+            maxLength={30}
+            autoComplete="tel"
+            readOnly={isSaving || isLoggingOut || isChangingPassword}
             hint="Không bắt buộc với tài khoản chưa có số điện thoại."
           />
+          {fieldErrors.phone ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{fieldErrors.phone}</Text> : null}
 
-          <Pressable className="h-12 flex-row items-center justify-center rounded-xl bg-brand px-4 shadow active:opacity-80">
-            <Save size={16} color="#fff" />
-
-            <Text className="ml-2 text-sm font-semibold text-white">
-              Lưu thay đổi
-            </Text>
-          </Pressable>
+          <PrimaryButton
+            label={isSaving ? 'Đang lưu…' : 'Lưu thay đổi'}
+            icon={Save}
+            className="h-12"
+            textClassName="text-sm"
+            disabled={!user || !isDirty || isSaving || isLoggingOut || isChangingPassword}
+            onPress={() => void saveProfile()}
+          />
         </View>
       </Card>
 
@@ -338,29 +460,46 @@ export default function ProfileScreen() {
         </View>
 
         <View className="gap-4">
+          {passwordError ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{passwordError}</Text> : null}
           <PasswordField
             label="Mật khẩu hiện tại"
             placeholder="Nhập mật khẩu hiện tại"
+            value={passwordValues.currentPassword}
+            onChangeText={value => editPassword('currentPassword', value)}
+            autoComplete="current-password"
+            readOnly={isChangingPassword || isSaving || isLoggingOut}
+            error={passwordErrors.currentPassword}
           />
 
           <PasswordField
             label="Mật khẩu mới"
             placeholder="Nhập mật khẩu mới"
             hint="Từ 12 đến 128 ký tự."
+            value={passwordValues.newPassword}
+            onChangeText={value => editPassword('newPassword', value)}
+            autoComplete="new-password"
+            readOnly={isChangingPassword || isSaving || isLoggingOut}
+            error={passwordErrors.newPassword}
           />
 
           <PasswordField
             label="Xác nhận mật khẩu mới"
             placeholder="Nhập lại mật khẩu mới"
+            value={passwordValues.confirmNewPassword}
+            onChangeText={value => editPassword('confirmNewPassword', value)}
+            autoComplete="new-password"
+            readOnly={isChangingPassword || isSaving || isLoggingOut}
+            error={passwordErrors.confirmNewPassword}
           />
 
-          <Pressable className="h-12 flex-row items-center justify-center rounded-xl bg-brand px-4 shadow active:opacity-80">
-            <KeyRound size={16} color="#fff" />
-
-            <Text className="ml-2 text-sm font-semibold text-white">
-              Đổi mật khẩu
-            </Text>
-          </Pressable>
+          <PrimaryButton
+            label={isChangingPassword ? 'Đang cập nhật…' : 'Đổi mật khẩu'}
+            icon={KeyRound}
+            className="h-12"
+            textClassName="text-sm"
+            disabled={!user || isChangingPassword || isSaving || isLoggingOut}
+            onPress={() => void submitPassword()}
+          />
         </View>
       </Card>
 
@@ -374,7 +513,7 @@ export default function ProfileScreen() {
       <View className="rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm">
         <Pressable
           onPress={confirmLogout}
-          disabled={isLoggingOut}
+          disabled={isLoggingOut || isSaving || isChangingPassword}
           className={`h-12 flex-row items-center justify-center gap-2 rounded-xl active:opacity-70 ${isLoggingOut ? 'opacity-60' : ''
             }`}
         >

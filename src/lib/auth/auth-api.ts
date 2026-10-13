@@ -2,6 +2,7 @@ import { apiClient, unauthenticatedApiClient } from '@/lib/api/api-client';
 
 import type {
   AuthResponse,
+  ChangePasswordPayload,
   CurrentUser,
   LoginPayload,
   RegisterPayload,
@@ -49,6 +50,10 @@ export async function resendRegistrationOtp(
 
 export async function logout(): Promise<void> {
   await apiClient.post('/auth/logout');
+}
+
+export async function changePassword(payload: ChangePasswordPayload): Promise<void> {
+  await apiClient.post('/auth/change-password', payload);
 }
 
 export async function getCurrentUser(): Promise<CurrentUser> {

@@ -22,6 +22,7 @@ export interface AuthContextValue {
   startSession: (response: AuthResponse) => Promise<void>;
   endSession: () => Promise<void>;
   retrySession: () => Promise<void>;
+  updateUser: (updatedUser: CurrentUser) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -79,6 +80,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setStatus('authenticated');
   }, []);
 
+  const updateUser = useCallback((updatedUser: CurrentUser) => {
+    // Ignore responses from an account that has logged out or been replaced.
+    setUser(current => current?.id === updatedUser.id ? updatedUser : current);
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -86,8 +92,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       startSession,
       endSession,
       retrySession,
+      updateUser,
     }),
-    [status, user, startSession, endSession, retrySession],
+    [status, user, startSession, endSession, retrySession, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

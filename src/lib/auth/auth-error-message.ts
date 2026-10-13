@@ -2,6 +2,8 @@ import { ApiError } from '@/lib/api/api-error';
 
 const errorMessages: Record<string, string> = {
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không chính xác.',
+  CURRENT_PASSWORD_INVALID: 'Mật khẩu hiện tại không chính xác.',
+  PASSWORD_UNCHANGED: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
   EMAIL_ALREADY_EXISTS: 'Email này đã được sử dụng cho một tài khoản khác.',
   EMAIL_NOT_VERIFIED:
     'Email chưa được xác minh. Vui lòng nhập OTP hoặc yêu cầu gửi lại mã.',

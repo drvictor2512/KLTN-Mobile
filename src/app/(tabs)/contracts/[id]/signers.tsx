@@ -131,12 +131,12 @@ export default function ContractSignersScreen() {
         {blockedReason ? <Text className="text-[11px] text-amber-600">{blockedReason}</Text> : null}</> : <Text className="text-xs text-slate-500">Danh sách người ký được giữ nguyên sau khi hợp đồng rời trạng thái bản nháp.</Text>}
       {contract.signingVersionId ? <SecondaryButton label="Xem phiên bản ký cố định" onPress={() => navigate('/contracts/' + id + '/versions/' + contract.signingVersionId)} /> : null}
     </Card>
-    <View className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5">
+    <View className="gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-3.5">
       <View className="flex-row items-start gap-2.5"><Info size={16} color="#2563eb" /><View className="flex-1 gap-2">
         <Text className="text-xs font-semibold text-slate-900">Người tạo và người ký là hai vai trò riêng</Text>
         <Text className="text-[11px] leading-relaxed text-slate-600">Người tạo tài liệu không tự động trở thành người ký. Nếu bạn cần ký, hãy thêm chính mình trước khi mở quy trình ký.</Text>
-        {canManage && !mySigner ? <PrimaryButton label="Tôi cũng là người ký" icon={UserPlus} disabled={busy || resource.loading || !user} onPress={() => void add(true)} /> : mySigner && !canManage ? <SecondaryButton label="Mở lượt ký của tôi" onPress={() => navigate('/to-sign')} /> : mySigner ? <Text className="text-xs text-slate-600">Bạn đã có trong danh sách người ký.</Text> : null}
       </View></View>
+      {canManage && !mySigner ? <PrimaryButton label="Tôi cũng là người ký" icon={UserPlus} disabled={busy || resource.loading || !user} onPress={() => void add(true)} /> : mySigner && !canManage ? <SecondaryButton label="Mở lượt ký của tôi" onPress={() => navigate('/to-sign')} /> : mySigner ? <Text className="text-xs text-slate-600">Bạn đã có trong danh sách người ký.</Text> : null}
     </View>
     {canManage ? <>
       <View className="gap-2.5">

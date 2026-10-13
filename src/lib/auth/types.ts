@@ -41,3 +41,8 @@ export interface VerifyRegistrationPayload {
 export interface ResendRegistrationOtpPayload {
   email: string;
 }
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+}

@@ -60,6 +60,20 @@ export const verifyRegistrationSchema = z.object({
     .regex(/^\d{6}$/, 'OTP phải gồm đúng 6 chữ số.'),
 });
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string()
+    .min(1, 'Vui lòng nhập mật khẩu hiện tại.')
+    .max(128, 'Mật khẩu không được vượt quá 128 ký tự.'),
+  newPassword: z.string()
+    .min(12, 'Mật khẩu mới phải có ít nhất 12 ký tự.')
+    .max(128, 'Mật khẩu mới không được vượt quá 128 ký tự.'),
+  confirmNewPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu mới.'),
+}).refine(data => data.newPassword === data.confirmNewPassword, {
+  message: 'Mật khẩu xác nhận không khớp.',
+  path: ['confirmNewPassword'],
+});
+
+export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
 export type LoginFormValues = z.infer<typeof loginSchema>;
 export type RegisterFormValues = z.infer<typeof registerSchema>;
 export type VerifyRegistrationFormValues = z.infer<
