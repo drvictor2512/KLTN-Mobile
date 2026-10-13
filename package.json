@@ -1,6 +1,6 @@
 {
   "name": "kltn_mobile",
-  "main": "expo-router/entry",
+  "main": "src/index.ts",
   "version": "1.0.0",
   "dependencies": {
     "@expo/ui": "~57.0.21",
