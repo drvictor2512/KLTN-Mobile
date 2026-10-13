@@ -41,7 +41,7 @@ export default function AppendixDetailScreen() {
       <SecondaryButton label="Mở tài liệu phụ lục" onPress={() => void openFile()} />
       {canChange ? <><PrimaryButton label="Chỉnh sửa phụ lục" icon={Pencil} onPress={() => navigate('/contracts/' + id + '/appendices/' + appendix.id + '/edit')} /><SecondaryButton label="Xoá phụ lục" icon={Trash2} onPress={() => setDeleting(true)} /></> : <Text className="text-xs text-amber-700">{disabledReason}</Text>}
     </Card>
-    <AppendixSigners contract={contract} appendix={appendix} onStarted={resource.retry} />
+    <AppendixSigners key={appendix.id} contract={contract} appendix={appendix} onStarted={resource.retry} />
     {appendix.finalizationStatus !== 'NOT_STARTED' ? <FinalArtifactCard key={'final-' + appendix.id} targetType="appendix" documentId={appendix.id} documentLabel={'phụ lục ' + appendix.code} finalizationStatus={appendix.finalizationStatus} finalizationAttempts={appendix.finalizationAttempts} finalizationError={appendix.finalizationError} onGenerationSettled={resource.retry} /> : null}
     {appendix.status !== 'DRAFT' ? <AppendixBlockchain key={'chain-' + appendix.id} appendix={appendix} /> : null}
     {appendix.status !== 'DRAFT' ? <PublicVerificationPanel key={'qr-' + appendix.id} type="APPENDIX" documentId={appendix.id} documentLabel={'phụ lục ' + appendix.code} /> : null}

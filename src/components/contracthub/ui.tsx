@@ -121,9 +121,11 @@ export function PrimaryButton({
       disabled={disabled}
       onPress={onPress}
       className={`flex-row items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 shadow-sm shadow-blue-500/20 active:opacity-80 ${disabled ? 'opacity-50' : ''} ${className}`}>
-      {Icon ? <Icon size={16} color="#fff" /> : null}
-      <Text className={`font-semibold text-white ${textClassName}`}>{label}</Text>
-      {IconRight ? <IconRight size={16} color="#fff" /> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, maxWidth: '100%' }}>
+        {Icon ? <View style={{ width: 16, height: 16, flexShrink: 0 }}><Icon size={16} color="#fff" /></View> : null}
+        <Text style={{ flexShrink: 1, textAlign: 'center', includeFontPadding: false }} className={`font-semibold text-white ${textClassName}`}>{label}</Text>
+        {IconRight ? <View style={{ width: 16, height: 16, flexShrink: 0 }}><IconRight size={16} color="#fff" /></View> : null}
+      </View>
     </Pressable>
   );
 }
@@ -147,9 +149,11 @@ export function SecondaryButton({
     <Pressable
       onPress={onPress}
       className={`flex-row items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 shadow-sm active:bg-slate-50 ${className}`}>
-      {Icon ? <Icon size={14} color="#64748b" /> : null}
-      <Text className={`font-semibold text-slate-700 ${textClassName}`}>{label}</Text>
-      {IconRight ? <IconRight size={14} color="#94a3b8" /> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, maxWidth: '100%' }}>
+        {Icon ? <View style={{ width: 14, height: 14, flexShrink: 0 }}><Icon size={14} color="#64748b" /></View> : null}
+        <Text style={{ flexShrink: 1, textAlign: 'center', includeFontPadding: false }} className={`font-semibold text-slate-700 ${textClassName}`}>{label}</Text>
+        {IconRight ? <View style={{ width: 14, height: 14, flexShrink: 0 }}><IconRight size={14} color="#94a3b8" /></View> : null}
+      </View>
     </Pressable>
   );
 }

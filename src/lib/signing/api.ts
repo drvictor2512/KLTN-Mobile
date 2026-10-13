@@ -8,8 +8,8 @@ function uuid(id: string) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error('Đường dẫn ký không hợp lệ.');
   return id;
 }
-export async function listContractSigners(id: string) {
-  return (await apiClient.get<Signer[]>(`/contracts/${uuid(id)}/signers`)).data;
+export async function listContractSigners(id: string, signal?: AbortSignal) {
+  return (await apiClient.get<Signer[]>(`/contracts/${uuid(id)}/signers`, { signal })).data;
 }
 export async function listAppendixSigners(id: string, signal?: AbortSignal) {
   return (await apiClient.get<Signer[]>(`/appendices/${uuid(id)}/signers`, { signal })).data;

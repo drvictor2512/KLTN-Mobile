@@ -40,17 +40,19 @@ export function AppendixSigners({ contract, appendix, onStarted }: { contract: C
     try {
       const result = await createAppendixSigner(appendix.id, parsed.data);
       if (!mounted.current) return;
+      resource.updateData(previous => previous ? [...previous.filter(signer => signer.id !== result.signer.id), result.signer] : previous);
       if (result.invitationToken && result.invitationExpiresAt) setInvitation({ signerName: result.signer.fullName, invitation: {
         invitationToken: result.invitationToken, invitationExpiresAt: result.invitationExpiresAt, invitationDeliveryStatus: result.signer.invitationDeliveryStatus,
       } });
       if (!self) { setName(''); setEmail(''); setRole(''); }
-      Toast.show({ type: 'success', text1: 'Đã thêm người ký phụ lục.' }); resource.retry();
+      await resource.refresh();
+      if (mounted.current) Toast.show({ type: 'success', text1: 'Đã thêm người ký phụ lục.' });
     } catch (cause) { if (mounted.current) setError(signingError(cause)); }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   };
   const open = (next: Action) => { if (!lock.current) { setDialogError(''); setAction(next); } };
   const confirm = async () => {
-    if (lock.current || !action) return;
+    if (lock.current || resource.loading || !action) return;
     if (action.kind !== 'renew' && !canManage) { setDialogError('Chỉ có thể thay đổi người ký và mở ký khi phụ lục còn là bản nháp và hợp đồng cho phép.'); return; }
     if (action.kind === 'start' && !resource.data?.length) { setDialogError('Cần thêm ít nhất một người ký trước khi mở ký.'); return; }
     if (action.kind === 'remove' && action.signer.status !== 'PENDING') { setDialogError('Chỉ người ký đang chờ mới có thể được xoá.'); return; }
@@ -60,10 +62,14 @@ export function AppendixSigners({ contract, appendix, onStarted }: { contract: C
       if (action.kind === 'renew') {
         const renewed = await renewSignerInvitation(action.signer.id);
         if (mounted.current) setInvitation({ signerName: action.signer.fullName, invitation: renewed });
-      } else if (action.kind === 'remove') await removeSigner(action.signer.id);
+      } else if (action.kind === 'remove') {
+        await removeSigner(action.signer.id);
+        if (mounted.current) resource.updateData(previous => previous?.filter(signer => signer.id !== action.signer.id));
+      }
       else await startAppendixSigning(appendix.id);
       if (!mounted.current) return;
-      setAction(undefined); resource.retry();
+      setAction(undefined); await resource.refresh();
+      if (!mounted.current) return;
       Toast.show({ type: 'success', text1: action.kind === 'start' ? 'Đã mở phụ lục để ký.' : action.kind === 'remove' ? 'Đã xoá người ký.' : 'Đã tạo lại lời mời.' });
       if (action.kind === 'start') onStarted();
     } catch (cause) { if (mounted.current) setDialogError(signingError(cause)); }

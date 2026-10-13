@@ -21,7 +21,11 @@ export function canSignContract(signer: SigningAssignment) {
     signer.appendixId === null && signer.document?.type === 'CONTRACT';
 }
 export function canSignAsRegistered(signer: SigningAssignment) {
-  return signer.canSign && signer.document !== null && signer.userId !== null && signer.status === 'PENDING';
+  const document = signer.document;
+  return signer.canSign && !!document && signer.userId !== null && signer.status === 'PENDING' &&
+    document.contractId === signer.contractId && (signer.appendixId
+      ? document.type === 'APPENDIX' && document.id === signer.appendixId
+      : document.type === 'CONTRACT' && document.id === signer.contractId);
 }
 export function prioritizeAssignments(items: SigningAssignment[]) {
   return [...items.filter(canSignAsRegistered), ...items.filter(item => !canSignAsRegistered(item))];

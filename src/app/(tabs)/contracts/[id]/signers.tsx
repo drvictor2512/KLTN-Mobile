@@ -20,8 +20,8 @@ import { goBack, navigate } from '@/lib/navigate';
 export default function ContractSignersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
-  const resource = useSigningResource(useCallback(async () => {
-    const [contract, versions, signers] = await Promise.all([getContract(id), listContractVersions(id), listContractSigners(id)]);
+  const resource = useSigningResource(useCallback(async (signal: AbortSignal) => {
+    const [contract, versions, signers] = await Promise.all([getContract(id), listContractVersions(id), listContractSigners(id, signal)]);
     return { contract, versions, signers };
   }, [id]));
   const [name, setName] = useState('');
@@ -39,29 +39,33 @@ export default function ContractSignersScreen() {
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const add = async (self = false) => {
-    if (submitting.current || resource.data?.contract.status !== 'DRAFT') return;
+    if (submitting.current || resource.loading || resource.data?.contract.status !== 'DRAFT' || (self && !user)) return;
     const parsed = signerSchema.safeParse(self && user ? { fullName: user.fullName, email: user.email, signerRole: 'Người tạo tài liệu' } : { fullName: name, email, signerRole: role });
     if (!parsed.success) { setError(parsed.error.issues.map(issue => issue.message).join(' ')); return; }
     submitting.current = true; setBusy(true); setError('');
     try {
       const result = await createContractSigner(id, parsed.data);
       if (!mounted.current) return;
+      resource.updateData(previous => previous?.contract.id === id ? {
+        ...previous, signers: [...previous.signers.filter(signer => signer.id !== result.signer.id), result.signer],
+      } : previous);
       if (result.invitationToken && result.invitationExpiresAt) setVisibleInvitation({ signerName: result.signer.fullName, invitation: { invitationToken: result.invitationToken, invitationExpiresAt: result.invitationExpiresAt, invitationDeliveryStatus: result.signer.invitationDeliveryStatus } });
       if (!self) { setName(''); setEmail(''); setRole(''); }
-      Toast.show({ type: 'success', text1: 'Đã thêm người ký.' }); resource.retry();
+      await resource.refresh();
+      if (mounted.current) Toast.show({ type: 'success', text1: 'Đã thêm người ký.' });
     } catch (cause) {
       if (mounted.current) { setError(signingError(cause)); resource.retry(); }
     } finally { submitting.current = false; if (mounted.current) setBusy(false); }
   };
   const confirm = async () => {
-    if (submitting.current || !resource.data) return;
+    if (submitting.current || resource.loading || !resource.data) return;
     if (renewTarget) {
       if (renewTarget.userId || renewTarget.status === 'SIGNED' || renewTarget.invitationDeliveryStatus === 'NOT_SENT') return;
       submitting.current = true; setBusy(true); setDialogError('');
       try {
         const invitation = await renewSignerInvitation(renewTarget.id);
         if (!mounted.current) return;
-        setVisibleInvitation({ signerName: renewTarget.fullName, invitation }); setRenewTarget(undefined); resource.retry();
+        setVisibleInvitation({ signerName: renewTarget.fullName, invitation }); setRenewTarget(undefined); await resource.refresh();
       } catch (cause) { if (mounted.current) setDialogError(signingError(cause)); }
       finally { submitting.current = false; if (mounted.current) setBusy(false); }
       return;
@@ -75,11 +79,14 @@ export default function ContractSignersScreen() {
     }
     submitting.current = true; setBusy(true); setDialogError('');
     try {
-      if (removeTarget) await removeSigner(removeTarget.id);
+      if (removeTarget) {
+        await removeSigner(removeTarget.id);
+        if (mounted.current) resource.updateData(previous => previous ? { ...previous, signers: previous.signers.filter(signer => signer.id !== removeTarget.id) } : previous);
+      }
       else await startContractSigning(id, versionId);
       if (!mounted.current) return;
       Toast.show({ type: 'success', text1: removeTarget ? 'Đã xoá người ký.' : 'Đã mở hợp đồng để ký.' });
-      setRemoveTarget(undefined); setStartOpen(false); setVersionId(''); resource.retry();
+      setRemoveTarget(undefined); setStartOpen(false); setVersionId(''); await resource.refresh();
     } catch (cause) { if (mounted.current) setDialogError(signingError(cause)); }
     finally { submitting.current = false; if (mounted.current) setBusy(false); }
   };
@@ -101,6 +108,7 @@ export default function ContractSignersScreen() {
       </View><StatusBadge status={contract.status} /></View>
     </View><ContractTabs active="signers" contractId={id} variant="soft" />
   </View>} contentClassName="px-4 py-4 gap-4 pb-8">
+    {resource.error ? <><Text accessibilityRole="alert" className="text-xs text-rose-600">{resource.error}</Text><SecondaryButton label="Tải lại người ký" onPress={resource.retry} /></> : null}
     {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
     <Card className="gap-3">
       <Text className="text-sm font-semibold text-slate-900">Danh sách người ký</Text>
@@ -119,7 +127,7 @@ export default function ContractSignersScreen() {
         </> : <Text className="text-[11px] text-slate-500">Tài khoản</Text>}
         {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
       </View>) : <Text className="text-xs text-slate-500">Chưa có người ký.</Text>}
-      {canManage ? <><PrimaryButton label="Bắt đầu ký" icon={Send} disabled={busy || Boolean(blockedReason)} onPress={() => { setDialogError(''); setStartOpen(true); }} />
+      {canManage ? <><PrimaryButton label="Bắt đầu ký" icon={Send} disabled={busy || resource.loading || Boolean(blockedReason)} onPress={() => { setDialogError(''); setStartOpen(true); }} />
         {blockedReason ? <Text className="text-[11px] text-amber-600">{blockedReason}</Text> : null}</> : <Text className="text-xs text-slate-500">Danh sách người ký được giữ nguyên sau khi hợp đồng rời trạng thái bản nháp.</Text>}
       {contract.signingVersionId ? <SecondaryButton label="Xem phiên bản ký cố định" onPress={() => navigate('/contracts/' + id + '/versions/' + contract.signingVersionId)} /> : null}
     </Card>
@@ -127,7 +135,7 @@ export default function ContractSignersScreen() {
       <View className="flex-row items-start gap-2.5"><Info size={16} color="#2563eb" /><View className="flex-1 gap-2">
         <Text className="text-xs font-semibold text-slate-900">Người tạo và người ký là hai vai trò riêng</Text>
         <Text className="text-[11px] leading-relaxed text-slate-600">Người tạo tài liệu không tự động trở thành người ký. Nếu bạn cần ký, hãy thêm chính mình trước khi mở quy trình ký.</Text>
-        {canManage && !mySigner ? <PrimaryButton label="Tôi cũng là người ký" icon={UserPlus} disabled={busy || !user} onPress={() => void add(true)} /> : mySigner && !canManage ? <SecondaryButton label="Mở lượt ký của tôi" onPress={() => navigate('/to-sign')} /> : mySigner ? <Text className="text-xs text-slate-600">Bạn đã có trong danh sách người ký.</Text> : null}
+        {canManage && !mySigner ? <PrimaryButton label="Tôi cũng là người ký" icon={UserPlus} disabled={busy || resource.loading || !user} onPress={() => void add(true)} /> : mySigner && !canManage ? <SecondaryButton label="Mở lượt ký của tôi" onPress={() => navigate('/to-sign')} /> : mySigner ? <Text className="text-xs text-slate-600">Bạn đã có trong danh sách người ký.</Text> : null}
       </View></View>
     </View>
     {canManage ? <>
@@ -142,7 +150,7 @@ export default function ContractSignersScreen() {
         <Field label="Họ tên" required value={name} onChangeText={setName} maxLength={255} readOnly={busy} placeholder="Nguyễn Văn A" />
         <Field label="Email" required value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={320} readOnly={busy} placeholder="signer@example.com" />
         <Field label="Vai trò ký" value={role} onChangeText={setRole} maxLength={100} readOnly={busy} hint="Không bắt buộc" placeholder="Đại diện pháp luật" />
-        <PrimaryButton label={busy ? 'Đang xử lý...' : 'Thêm người ký'} icon={UserPlus} disabled={busy} onPress={() => void add()} />
+        <PrimaryButton label={busy ? 'Đang xử lý...' : 'Thêm người ký'} icon={UserPlus} disabled={busy || resource.loading} onPress={() => void add()} />
       </Card>
     </> : null}
     {startOpen || removeTarget || renewTarget ? <SigningConfirmation title={renewTarget ? 'Tạo lại lời mời?' : removeTarget ? 'Xoá người ký?' : 'Mở hợp đồng để ký?'} error={dialogError} busy={busy} disabled={!renewTarget && !removeTarget && !selectedVersion} onClose={closeDialog} onConfirm={() => void confirm()}>

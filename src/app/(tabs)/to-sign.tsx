@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useRef } from 'react';
 import { FileCheck, FileText, Info, PenLine, RefreshCw } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 
@@ -30,6 +32,15 @@ function SignedDocument({ signer }: { signer: SigningAssignment }) {
 export default function ToSignScreen() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<SigningAssignment>();
+  const [opening, setOpening] = useState(false);
+  const openLock = useRef(false);
+  const focused = useRef(false);
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    setSelected(undefined);
+    setOpening(false);
+    return () => { focused.current = false; };
+  }, []));
   const resource = useSigningResource(useCallback(async (signal: AbortSignal) => {
     const [list, summary] = await Promise.allSettled([listMyAssignments({ page, limit: 10 }, signal), getMySummary(signal)]);
     if (list.status === 'rejected') throw list.reason;
@@ -37,6 +48,26 @@ export default function ToSignScreen() {
       summaryError: summary.status === 'rejected' ? signingError(summary.reason) : '' };
   }, [page]));
   const data = resource.data;
+  const openSigning = async (assignment: SigningAssignment) => {
+    if (openLock.current) return;
+    openLock.current = true; setOpening(true); setSelected(undefined);
+    try {
+      // Re-read the assignment before opening the document: a previously signed
+      // contract must never supply the signer ID for a newly opened appendix.
+      const latest = await resource.refresh();
+      if (!focused.current || !latest) return;
+      const current = latest.list.data.find(item => item.id === assignment.id &&
+        item.contractId === assignment.contractId && item.appendixId === assignment.appendixId);
+      if (!current || !canSignAsRegistered(current)) {
+        Toast.show({ type: 'info', text1: current?.canSignReason ?? 'Lượt ký đã thay đổi. Danh sách đã được cập nhật.' });
+        return;
+      }
+      setSelected(current);
+    } finally {
+      openLock.current = false;
+      if (focused.current) setOpening(false);
+    }
+  };
   useEffect(() => {
     if (data && page > Math.max(1, data.list.totalPages)) setPage(Math.max(1, data.list.totalPages));
   }, [data, page]);
@@ -74,7 +105,7 @@ export default function ToSignScreen() {
           <Text className="text-[11px] text-slate-500">{signer.document.type === 'CONTRACT' ? 'Phiên bản ' + (signer.document.versionNumber ?? '—') : 'Phụ lục · Hợp đồng ' + signer.document.contractCode}</Text>
           <Text selectable className="font-mono text-[11px] text-slate-600">{signer.document.fileHash}</Text>
         </View> : null}
-        {canSignAsRegistered(signer) ? <PrimaryButton label={signer.appendixId ? 'Ký phụ lục' : 'Ký hợp đồng'} icon={PenLine} onPress={() => setSelected(signer)} /> : <Text className="text-xs text-slate-500">{signer.canSignReason ?? (signer.assignmentState === 'CONFIGURED' ? 'Tài liệu chưa được mở để ký.' : '')}</Text>}
+        {canSignAsRegistered(signer) ? <PrimaryButton label={signer.appendixId ? 'Ký phụ lục' : 'Ký hợp đồng'} icon={PenLine} disabled={opening || resource.loading} onPress={() => void openSigning(signer)} /> : <Text className="text-xs text-slate-500">{signer.canSignReason ?? (signer.assignmentState === 'CONFIGURED' ? 'Tài liệu chưa được mở để ký.' : '')}</Text>}
         {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
         {signer.status === 'SIGNED' && signer.document ? <SignedDocument signer={signer} /> : null}
       </Card>)}
