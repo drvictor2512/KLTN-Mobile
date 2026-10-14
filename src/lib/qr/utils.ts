@@ -20,7 +20,9 @@ export function readVerificationCode(input: string) {
   if (!value) throw new Error('Vui lòng nhập mã hoặc liên kết xác minh.');
   if (value.includes('://') || value.startsWith('/verify/')) {
     try {
-      const pathname = value.startsWith('/verify/') ? value : new URL(value).pathname;
+      const url = value.startsWith('/verify/') ? undefined : new URL(value);
+      // Custom schemes can use verify as the host: app://verify/code.
+      const pathname = url ? `${!['http:', 'https:'].includes(url.protocol) && url.hostname === 'verify' ? '/verify' : ''}${url.pathname}` : value;
       const match = /\/verify\/([^/]+)\/?$/.exec(pathname);
       if (!match) throw new Error();
       return decodeURIComponent(match[1]);
