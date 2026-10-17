@@ -8,6 +8,7 @@ import { Logo } from '@/components/contracthub/brand';
 import { Card, Field, PrimaryButton, Screen, SecondaryButton } from '@/components/contracthub/ui';
 import { readVerificationCode, verificationRoute } from '@/lib/qr/utils';
 import { navigate } from '@/lib/navigate';
+import { PublicBackButton } from '@/components/contracthub/public-back-button';
 import { readVerificationQrImage } from '@/lib/qr/read-image';
 
 export default function VerificationEntryScreen() {
@@ -41,7 +42,7 @@ export default function VerificationEntryScreen() {
       if (active.current && !active.current.signal.aborted) setReadingImage(false);
     }
   };
-  return <Screen header={<View className="border-b border-slate-200 bg-white px-4 py-3"><Logo /></View>} contentClassName="gap-4 px-4 py-5">
+  return <Screen header={<View className="flex-row items-center gap-2 border-b border-slate-200 bg-white px-4 py-3"><PublicBackButton /><Logo /></View>} contentClassName="gap-4 px-4 py-5">
     <Card className="gap-3"><Text className="text-lg font-bold text-slate-900">Xác minh tài liệu trên blockchain</Text><Text className="text-xs text-slate-500">Quét QR, chọn ảnh QR có sẵn hoặc nhập mã/liên kết để kiểm tra tài liệu công khai. Không cần tài khoản ContractHub.</Text>
       <PrimaryButton icon={ScanLine} label="Quét mã QR" disabled={readingImage} onPress={() => { if (!imageLock.current) { setError(''); setScanning(true); } }} />
       <PrimaryButton icon={ImageUp} label={readingImage ? 'Đang đọc ảnh QR...' : 'Chọn ảnh QR có sẵn'} disabled={readingImage || scanning} onPress={() => void pickQrImage()} />

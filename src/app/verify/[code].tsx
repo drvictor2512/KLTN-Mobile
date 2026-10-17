@@ -10,6 +10,7 @@ import { qrError } from '@/lib/qr/utils';
 import type { PublicVerification } from '@/lib/qr/types';
 import { validateDocument } from '@/lib/contracts/api';
 import { navigate } from '@/lib/navigate';
+import { PublicBackButton } from '@/components/contracthub/public-back-button';
 
 export default function PublicVerificationScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
@@ -59,7 +60,7 @@ function PublicVerificationView({ code }: { code: string }) {
     finally { if (active.current === controller && !controller.signal.aborted) { lock.current = false; setBusy(false); } }
   };
   const result = uploaded ?? stored;
-  return <Screen header={<View className="flex-row items-center justify-between border-b border-slate-200 bg-white px-4 py-3"><Logo /><SecondaryButton label="Đăng nhập" onPress={() => navigate('/login')} /></View>} contentClassName="gap-4 px-4 py-5">
+  return <Screen header={<View className="flex-row items-center justify-between border-b border-slate-200 bg-white px-4 py-3"><View className="flex-1 flex-row items-center gap-2"><PublicBackButton fallback="/verify" disabled={busy} /><Logo /></View><SecondaryButton label="Đăng nhập" onPress={() => navigate('/login')} /></View>} contentClassName="gap-4 px-4 py-5">
     <Text className="text-xl font-bold text-slate-900">Xác minh tài liệu trên blockchain</Text><Text className="text-xs text-slate-500">Kết quả được lấy trực tiếp từ dịch vụ xác minh. Bạn có thể tải bản tài liệu đang giữ lên để đối chiếu SHA-256 mà không cần đăng nhập.</Text>
     {loading ? <ActivityIndicator color="#0052cc" /> : null}
     {loadError ? <Card className="gap-3"><Text className="text-sm font-semibold text-slate-900">{loadError.title}</Text><Text accessibilityRole="alert" className="text-xs text-rose-600">{loadError.message}</Text>{loadError.retryable ? <SecondaryButton label="Thử lại" onPress={() => { if (!lock.current) setRevision(value => value + 1); }} /> : null}</Card> : null}

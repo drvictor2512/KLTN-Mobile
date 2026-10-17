@@ -50,7 +50,7 @@ export default function VerifyOtpScreen() {
     } catch (cause) { if (mounted.current) setError(guestSigningError(cause)); }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   };
-  return <GuestShell step={1}><View className="gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+  return <GuestShell step={1} backDisabled={busy} onBack={() => { if (!lock.current) { session.clear(); router.replace('/signing/enter-code'); } }}><View className="gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
     <View className="flex-row items-center gap-3"><KeyRound size={18} color="#2563eb" /><Text className="text-base font-bold text-slate-900">Nhập mã OTP</Text></View>
     <Text className="text-xs text-slate-500">Nhập mã gồm 6 chữ số được gửi cho bạn. Hạn dùng: {new Date(challenge.expiresAt).toLocaleString('vi-VN')}</Text>
     <View className="flex-row items-center gap-2 rounded-xl border border-sky-100 bg-sky-50 px-3 py-2"><Clock size={14} color="#0284c7" /><Text className="text-xs font-medium text-sky-700">{validity.expired ? 'OTP đã hết hạn' : 'Mã còn hiệu lực ' + validity.label}</Text></View>

@@ -4,6 +4,7 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import { ScanLine } from 'lucide-react-native';
 import { Card, PrimaryButton, Screen, SecondaryButton } from '@/components/contracthub/ui';
 import { readVerificationCode } from '@/lib/qr/utils';
+import { PublicBackButton } from '@/components/contracthub/public-back-button';
 
 export function VerificationQrScanner({ onCode, onClose }: {
   onCode: (code: string) => void;
@@ -67,7 +68,7 @@ export function VerificationQrScanner({ onCode, onClose }: {
 
   return <Modal visible animationType="slide" onRequestClose={onClose}>
     <Screen
-      header={<View className="border-b border-slate-200 bg-white px-4 py-3"><Text className="text-lg font-bold text-slate-900">Quét QR xác minh tài liệu</Text></View>}
+      header={<View className="flex-row items-center gap-2 border-b border-slate-200 bg-white px-4 py-3"><PublicBackButton onPress={onClose} /><Text className="flex-1 text-lg font-bold text-slate-900">Quét QR xác minh tài liệu</Text></View>}
       footer={<View className="border-t border-slate-200 px-4 py-3"><SecondaryButton label="Đóng và nhập mã" onPress={onClose} /></View>}
       contentClassName="gap-4 px-4 py-5"
     >

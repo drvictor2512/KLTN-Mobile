@@ -16,6 +16,8 @@ export function GuestShell({
   sessionLabel,
   background = 'bg-[#f8fafc]',
   topNotice,
+  onBack,
+  backDisabled,
   children,
 }: {
   step: 0 | 1 | 2 | 3;
@@ -23,6 +25,8 @@ export function GuestShell({
   sessionLabel?: string;
   background?: string;
   topNotice?: ReactNode;
+  onBack?: () => void;
+  backDisabled?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -31,7 +35,7 @@ export function GuestShell({
       header={
         <>
           {topNotice}
-          <GuestHeader label={sessionLabel} />
+          <GuestHeader label={sessionLabel} onBack={onBack} backDisabled={backDisabled} />
         </>
       }
       contentClassName="px-4 pt-4 pb-6 gap-4">
