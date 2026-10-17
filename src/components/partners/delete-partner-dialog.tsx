@@ -6,7 +6,7 @@ import { getPartnerErrorMessage } from '@/lib/partners/form-utils';
 import type { Partner } from '@/lib/partners/types';
 
 export function DeletePartnerDialog({ partner, compact = false, onDeleted }: {
-  partner: Partner; compact?: boolean; onDeleted: () => void;
+  partner: Partner; compact?: boolean; onDeleted?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ export function DeletePartnerDialog({ partner, compact = false, onDeleted }: {
       await deletePartner(partner.id);
       if (!mounted.current) return;
       setOpen(false);
-      onDeleted();
+      onDeleted?.();
     } catch (cause) {
       if (mounted.current) setError(getPartnerErrorMessage(cause, 'Không thể xoá đối tác. Vui lòng thử lại.'));
     } finally {

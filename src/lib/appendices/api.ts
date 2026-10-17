@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import type { AxiosRequestConfig, AxiosRequestHeaders } from 'axios';
 import { apiClient } from '@/lib/api/api-client';
+import { emitDeletion } from '@/lib/api/deletion-events';
 import { validateDocument } from '@/lib/contracts/api';
 import type { Appendix, AppendixListParams, AppendixPage, CreateAppendixPayload, UpdateAppendixPayload } from './types';
 
@@ -55,6 +56,7 @@ export async function updateAppendix(id: string, payload: UpdateAppendixPayload,
   uuid(id);
   return (await apiClient.patch<Appendix>(`/appendices/${id}`, toFormData(payload), uploadOptions(onProgress))).data;
 }
-export async function deleteAppendix(id: string) {
+export async function deleteAppendix(id: string, contractId?: string) {
   await apiClient.delete(`/appendices/${uuid(id)}`);
+  emitDeletion({ entity: 'appendix', id, contractId });
 }

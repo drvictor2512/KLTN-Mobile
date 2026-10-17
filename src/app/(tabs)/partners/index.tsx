@@ -8,6 +8,7 @@ import { DeletePartnerDialog } from '@/components/partners/delete-partner-dialog
 import { listPartners } from '@/lib/partners/api';
 import { usePartnerResource } from '@/lib/partners/use-partner-resource';
 import { navigate } from '@/lib/navigate';
+import { onDeletion, removeDeletedPageItem } from '@/lib/api/deletion-events';
 
 export default function PartnersScreen() {
   const [query, setQuery] = useState('');
@@ -20,6 +21,12 @@ export default function PartnersScreen() {
   const resource = usePartnerResource(useCallback((signal: AbortSignal) =>
     listPartners({ page, limit: 20, ...(search ? { search } : {}) }, signal), [page, search]));
   const result = resource.data;
+  const { updateData, retry } = resource;
+  useEffect(() => onDeletion(event => {
+    if (event.entity !== 'partner') return;
+    updateData(previous => removeDeletedPageItem(previous, event.id));
+    retry();
+  }), [updateData, retry]);
   useEffect(() => {
     if (result && page > Math.max(1, result.totalPages)) setPage(Math.max(1, result.totalPages));
   }, [result, page]);
@@ -33,10 +40,11 @@ export default function PartnersScreen() {
           <Text className="text-[11px] font-medium text-slate-400">{result ? result.total + ' đối tác' : resource.loading ? 'Đang tải...' : ''}</Text>
         </View>
       </View>
-      {resource.loading ? <ActivityIndicator color="#0052cc" /> : resource.error ? <Card className="gap-3">
+      {resource.error ? <Card className="gap-3">
         <Text className="text-xs text-rose-600">{resource.error}</Text>
         <SecondaryButton label="Thử lại" onPress={resource.retry} />
-      </Card> : result?.data.length === 0 ? <EmptyState
+      </Card> : null}
+      {resource.loading && !result ? <ActivityIndicator color="#0052cc" /> : result?.data.length === 0 ? <EmptyState
         icon={Building2} iconRound={false}
         title={search ? 'Không tìm thấy đối tác' : 'Chưa có đối tác'}
         description={search ? 'Không có đối tác nào khớp với từ khoá hiện tại.' : 'Thêm đối tác để sử dụng khi tạo và quản lý hợp đồng.'}
@@ -64,9 +72,7 @@ export default function PartnersScreen() {
             <SecondaryButton label="Xem" icon={Eye} onPress={() => navigate('/partners/' + partner.id)} className="rounded-lg px-3 py-1.5" />
             <View className="flex-row items-center gap-1">
               <Pressable accessibilityLabel={'Sửa ' + partner.name} onPress={() => navigate('/partners/' + partner.id + '/edit')} className="rounded-lg p-2 active:bg-slate-50"><Pencil size={16} color="#64748b" /></Pressable>
-              <DeletePartnerDialog partner={partner} compact onDeleted={() => {
-                if (result.data.length === 1 && page > 1) setPage(page - 1); else resource.retry();
-              }} />
+              <DeletePartnerDialog partner={partner} compact />
             </View>
           </View>
         </Card>)}

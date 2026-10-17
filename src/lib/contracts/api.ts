@@ -1,6 +1,7 @@
 import { Platform, Linking } from 'react-native';
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import { apiClient } from '@/lib/api/api-client';
+import { emitDeletion } from '@/lib/api/deletion-events';
 import { listPartners } from '@/lib/partners/api';
 import type { Contract, ContractVersion, ContractListParams, CreateContractPayload, UpdateContractPayload, Page } from './types';
 
@@ -29,6 +30,7 @@ export async function updateContract(id: string, payload: UpdateContractPayload)
 }
 export async function deleteContract(id: string) {
   await apiClient.delete(contractPath(id));
+  emitDeletion({ entity: 'contract', id });
 }
 export async function listContractVersions(id: string) {
   return (await apiClient.get<ContractVersion[]>(`${contractPath(id)}/versions`)).data;

@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useCallback } from 'react';
+import { useEffect } from 'react';
 import { ArrowRight, Building2, ChevronRight, FileText, PenLine, Plus, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react-native';
 
 import { MainHeader } from '@/components/contracthub/headers';
@@ -13,6 +14,7 @@ import { usePartnerResource } from '@/lib/partners/use-partner-resource';
 import { getMySummary } from '@/lib/signing/api';
 import { useSigningResource } from '@/lib/signing/use-signing-resource';
 import { formatDate } from '@/lib/formatters';
+import { onDeletion, removeDeletedPageItem } from '@/lib/api/deletion-events';
 
 const cardClass = 'rounded-2xl border border-slate-200/80 bg-white shadow-sm';
 
@@ -33,6 +35,19 @@ export default function DashboardScreen() {
   const contracts = useContractResource(useCallback(() => listContracts({ page: 1, limit: 5 }), []));
   const partners = usePartnerResource(useCallback(signal => listPartners({ page: 1, limit: 1 }, signal), []));
   const signing = useSigningResource(useCallback(signal => getMySummary(signal), []));
+  const updateContracts = contracts.updateData;
+  const retryContracts = contracts.retry;
+  const updatePartners = partners.updateData;
+  const retryPartners = partners.retry;
+  useEffect(() => onDeletion(event => {
+    if (event.entity === 'contract') {
+      updateContracts(previous => removeDeletedPageItem(previous, event.id));
+      retryContracts();
+    } else if (event.entity === 'partner') {
+      updatePartners(previous => removeDeletedPageItem(previous, event.id));
+      retryPartners(); retryContracts();
+    } else if (event.entity === 'appendix') retryContracts();
+  }), [updateContracts, retryContracts, updatePartners, retryPartners]);
   const pending = !signing.loading && !signing.error ? signing.data?.pending : undefined;
   const hasPendingSignatures = (pending ?? 0) > 0;
 

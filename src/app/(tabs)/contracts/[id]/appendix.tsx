@@ -14,6 +14,7 @@ import { useAppendixResource } from '@/lib/appendices/use-appendix-resource';
 import { statusLabels } from '@/lib/contracts/types';
 import { getContract, openDocument } from '@/lib/contracts/api';
 import { navigate } from '@/lib/navigate';
+import { onDeletion, removeDeletedPageItem } from '@/lib/api/deletion-events';
 
 const statuses = Object.keys(appendixStatusLabels) as AppendixStatus[];
 const statusOptions = ['Tất cả trạng thái', ...statuses.map(status => appendixStatusLabels[status])];
@@ -33,6 +34,13 @@ export default function ContractAppendixScreen() {
     return () => clearTimeout(timer);
   }, [query]);
   const resource = useAppendixResource(useCallback(signal => listAppendices(id, { page, limit: 20, ...(search ? { search } : {}), ...(status ? { status } : {}) }, signal), [id, page, search, status]));
+  const { updateData, retry } = resource;
+  const retryContract = contractResource.retry;
+  useEffect(() => onDeletion(event => {
+    if (event.entity !== 'appendix' || (event.contractId && event.contractId !== id)) return;
+    updateData(previous => removeDeletedPageItem(previous, event.id));
+    retry(); retryContract();
+  }), [id, updateData, retry, retryContract]);
   useEffect(() => {
     if (resource.data && page > Math.max(1, resource.data.totalPages)) setPage(Math.max(1, resource.data.totalPages));
   }, [resource.data, page]);
@@ -67,6 +75,6 @@ export default function ContractAppendixScreen() {
       </View>
     </Card>)}
     {resource.data ? <View className="flex-row items-center justify-between gap-2"><Pressable disabled={page <= 1 || resource.loading} onPress={() => setPage(value => value - 1)} className={`rounded-lg border border-slate-200 bg-white px-3 py-2 ${page <= 1 ? 'opacity-40' : ''}`}><Text className="text-xs text-slate-600">Trang trước</Text></Pressable><Text className="text-xs text-slate-500">{resource.data.page} / {Math.max(1, resource.data.totalPages)}</Text><Pressable disabled={page >= resource.data.totalPages || resource.loading} onPress={() => setPage(value => value + 1)} className={`rounded-lg border border-slate-200 bg-white px-3 py-2 ${page >= resource.data.totalPages ? 'opacity-40' : ''}`}><Text className="text-xs text-slate-600">Trang sau</Text></Pressable></View> : null}
-    {deleteTarget ? <DeleteAppendixDialog appendix={deleteTarget} contractStatus={contract.status} onClose={() => setDeleteTarget(undefined)} onDeleted={() => { setDeleteTarget(undefined); resource.retry(); contractResource.retry(); }} /> : null}
+    {deleteTarget ? <DeleteAppendixDialog appendix={deleteTarget} contractStatus={contract.status} onClose={() => setDeleteTarget(undefined)} onDeleted={() => setDeleteTarget(undefined)} /> : null}
   </Screen>;
 }

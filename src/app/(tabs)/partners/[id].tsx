@@ -1,6 +1,6 @@
 ﻿import { useCallback } from 'react';
 import { Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Building2, FilePlus2, Mail, MapPin, Pencil, Phone } from 'lucide-react-native';
 
 import { BackBar } from '@/components/contracthub/headers';
@@ -9,7 +9,7 @@ import { DeletePartnerDialog } from '@/components/partners/delete-partner-dialog
 import { PartnerApiState } from '@/components/partners/partner-api-state';
 import { getPartner } from '@/lib/partners/api';
 import { usePartnerResource } from '@/lib/partners/use-partner-resource';
-import { navigate, replace } from '@/lib/navigate';
+import { navigate } from '@/lib/navigate';
 
 export default function PartnerDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,7 +28,7 @@ export default function PartnerDetailScreen() {
     </View>
     <View className="flex-row items-center gap-2">
       <SecondaryButton label="Chỉnh sửa" icon={Pencil} className="flex-1" onPress={() => navigate('/partners/' + partner.id + '/edit')} />
-      <DeletePartnerDialog partner={partner} onDeleted={() => replace('/partners')} />
+      <DeletePartnerDialog partner={partner} onDeleted={() => router.dismissTo('/partners')} />
     </View>
     <Card className="gap-3">
       <Text className="text-sm font-bold text-slate-900">Thông tin liên hệ</Text>

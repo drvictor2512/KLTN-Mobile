@@ -1,5 +1,6 @@
 import { apiClient } from '@/lib/api/api-client';
 import type { CreatePartnerPayload, PaginatedPartners, Partner, PartnerListParams, UpdatePartnerPayload } from './types';
+import { emitDeletion } from '@/lib/api/deletion-events';
 
 function partnerPath(id: string) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
@@ -26,4 +27,5 @@ export async function updatePartner(id: string, payload: UpdatePartnerPayload) {
 
 export async function deletePartner(id: string) {
   await apiClient.delete(partnerPath(id));
+  emitDeletion({ entity: 'partner', id });
 }

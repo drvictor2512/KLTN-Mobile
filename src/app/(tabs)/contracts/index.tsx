@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Eye, FileText, Plus, SquarePen, Trash2 } from 'lucide-react-native';
 
@@ -9,6 +10,7 @@ import { listContracts, listContractPartners, deleteContract } from '@/lib/contr
 import { statusLabels, type Contract, type ContractStatus, type Partner } from '@/lib/contracts/types';
 import { useContractResource, errorMessage } from '@/lib/contracts/use-contract-resource';
 import { navigate } from '@/lib/navigate';
+import { onDeletion, removeDeletedPageItem } from '@/lib/api/deletion-events';
 
 const statuses: ContractStatus[] = ['DRAFT', 'PENDING_SIGNATURE', 'PARTIALLY_SIGNED', 'SIGNED'];
 const statusOptions = ['Tất cả trạng thái', ...statuses.map(value => statusLabels[value])];
@@ -22,7 +24,7 @@ function InfoCell({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ContractCard({ contract, onDelete }: { contract: Contract; onDelete: () => void }) {
+function ContractCard({ contract, onDelete, deleting }: { contract: Contract; onDelete: () => void; deleting: boolean }) {
   const isDraft = contract.status === 'DRAFT';
   return (
     <View className="gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
@@ -51,7 +53,7 @@ function ContractCard({ contract, onDelete }: { contract: Contract; onDelete: ()
             <Pressable onPress={() => navigate(`/contracts/${contract.id}/edit`)} className="rounded-md p-1.5 active:bg-slate-50">
               <SquarePen size={16} color="#94a3b8" />
             </Pressable>
-            <Pressable onPress={onDelete} className="rounded-md p-1.5 active:bg-slate-50">
+            <Pressable disabled={deleting} onPress={onDelete} className="rounded-md p-1.5 active:bg-slate-50">
               <Trash2 size={16} color="#94a3b8" />
             </Pressable>
           </View>
@@ -69,8 +71,13 @@ export default function ContractsScreen() {
   const [partnerError, setPartnerError] = useState('');
   const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState(false);
+  const deleteLock = useRef(false);
+  const partnerRequest = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useFocusEffect(useCallback(() => {
     const controller = new AbortController();
+    partnerRequest.current = controller;
     setPartnerError('');
     void listContractPartners(controller.signal).then(values => {
       if (controller.signal.aborted) return;
@@ -89,18 +96,34 @@ export default function ContractsScreen() {
     partnerId: partners.find(item => item.name + ' · ' + item.id === partner)?.id,
   }), [page, query, status, partner, partners]);
   const resource = useContractResource(load);
+  const { updateData, retry } = resource;
+  useEffect(() => onDeletion(event => {
+    if (event.entity === 'contract') {
+      updateData(previous => removeDeletedPageItem(previous, event.id));
+      retry();
+    } else if (event.entity === 'partner') {
+      partnerRequest.current?.abort();
+      setPartners(previous => previous.filter(item => item.id !== event.id));
+      setPartner(previous => previous.split(' · ').pop() === event.id ? 'Tất cả đối tác' : previous);
+      updateData(previous => previous ? { ...previous, data: previous.data.map(contract => contract.partnerId === event.id ? { ...contract, partnerId: null, partner: null } : contract) } : previous);
+      retry();
+    }
+  }), [updateData, retry]);
+  useEffect(() => {
+    if (resource.data && page > Math.max(1, resource.data.totalPages)) setPage(Math.max(1, resource.data.totalPages));
+  }, [resource.data, page]);
   const filtered = resource.data?.data ?? [];
   const confirmDelete = (contract: Contract) => {
-    if (deleting) return;
+    if (deleteLock.current || contract.status !== 'DRAFT') return;
     Alert.alert('Xoá hợp đồng', 'Bạn có chắc muốn xoá ' + contract.title + '?', [
       { text: 'Huỷ', style: 'cancel' },
-      { text: 'Xoá', style: 'destructive', onPress: () => {
+      { text: 'Xoá', style: 'destructive', onPress: async () => {
+        if (deleteLock.current || !mounted.current) return;
+        deleteLock.current = true;
         setDeleting(true);
-        void deleteContract(contract.id).then(() => {
-          if (filtered.length === 1 && page > 1) setPage(page - 1);
-          else resource.retry();
-        }).catch(error => Alert.alert('Không thể xoá', errorMessage(error)))
-          .finally(() => setDeleting(false));
+        try { await deleteContract(contract.id); }
+        catch (error) { if (mounted.current) Alert.alert('Không thể xoá', errorMessage(error)); }
+        finally { deleteLock.current = false; if (mounted.current) setDeleting(false); }
       } },
     ]);
   };
@@ -132,15 +155,16 @@ export default function ContractsScreen() {
       </View>
 
       {partnerError ? <Text className="text-xs text-rose-600">{partnerError}</Text> : null}
-      {resource.loading ? <Text className="text-xs text-slate-500">Đang tải...</Text> : resource.error ? (
+      {resource.error ? (
         <Pressable onPress={resource.retry}><Text className="text-xs text-rose-600">{resource.error} · Thử lại</Text></Pressable>
-      ) : filtered.length > 0 ? (
+      ) : null}
+      {resource.loading && !resource.data ? <Text className="text-xs text-slate-500">Đang tải...</Text> : filtered.length > 0 ? (
         <View className="gap-3">
           {filtered.map((contract) => (
-            <ContractCard key={contract.id} contract={contract} onDelete={() => confirmDelete(contract)} />
+            <ContractCard key={contract.id} contract={contract} deleting={deleting} onDelete={() => confirmDelete(contract)} />
           ))}
         </View>
-      ) : (
+      ) : resource.data ? (
         <EmptyState
           icon={FileText}
           title="Chưa có hợp đồng"
@@ -149,7 +173,7 @@ export default function ContractsScreen() {
           actionIcon={Plus}
           onAction={() => navigate('/contracts/create')}
         />
-      )}
+      ) : null}
       {resource.data && resource.data.totalPages > 1 ? <View className="flex-row items-center justify-between">
         <Pressable disabled={page <= 1 || resource.loading} onPress={() => setPage(page - 1)}><Text>Trang trước</Text></Pressable>
         <Text>{page}/{resource.data.totalPages}</Text>

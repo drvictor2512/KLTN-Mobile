@@ -21,7 +21,7 @@ export function DeleteAppendixDialog({ appendix, contractStatus, onClose, onDele
     if (!canChangeAppendix(contractStatus, appendix.status)) { setError('Chỉ có thể xoá phụ lục bản nháp khi trạng thái hợp đồng cho phép.'); return; }
     lock.current = true; setBusy(true); setError('');
     try {
-      await deleteAppendix(appendix.id);
+      await deleteAppendix(appendix.id, appendix.contractId);
       if (mounted.current) { Toast.show({ type: 'success', text1: 'Đã xoá phụ lục ' + appendix.code }); onDeleted(); }
     } catch (cause) { if (mounted.current) setError(appendixError(cause)); }
     finally { lock.current = false; if (mounted.current) setBusy(false); }

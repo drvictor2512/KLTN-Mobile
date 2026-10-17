@@ -1,6 +1,7 @@
 ﻿import { useCallback, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { ArrowRight, CalendarDays, ChevronRight, Clock, Copy, FileText, Link2, Pencil, Plus, SquarePen, Trash2, Users } from 'lucide-react-native';
 
 import { BackBar, ContractTabs } from '@/components/contracthub/headers';
@@ -9,24 +10,31 @@ import { getContract, deleteContract } from '@/lib/contracts/api';
 import { useContractResource, errorMessage } from '@/lib/contracts/use-contract-resource';
 import { ContractApiState } from '@/components/contracthub/contract-api-state';
 import { FinalArtifactCard } from '@/components/contracts/final-artifact-card';
-import { replace, navigate } from '@/lib/navigate';
+import { navigate } from '@/lib/navigate';
 
 export default function ContractDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const resource = useContractResource(useCallback(() => getContract(id), [id]));
   const [deleting, setDeleting] = useState(false);
+  const deleteLock = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} />;
   const contract = resource.data;
   const isDraft = contract.status === 'DRAFT';
 
-  const confirmDelete = () => !deleting && isDraft &&
+  const confirmDelete = () => !deleteLock.current && isDraft &&
     Alert.alert('Xoá hợp đồng', `Bạn có chắc muốn xoá ${contract.title}?`, [
       { text: 'Huỷ', style: 'cancel' },
-      { text: 'Xoá', style: 'destructive', onPress: () => {
+      { text: 'Xoá', style: 'destructive', onPress: async () => {
+        if (deleteLock.current || !mounted.current) return;
+        deleteLock.current = true;
         setDeleting(true);
-        void deleteContract(id).then(() => replace('/contracts'))
-          .catch(error => Alert.alert('Không thể xoá', errorMessage(error)))
-          .finally(() => setDeleting(false));
+        try {
+          await deleteContract(id);
+          if (mounted.current) router.dismissTo('/contracts');
+        } catch (error) { if (mounted.current) Alert.alert('Không thể xoá', errorMessage(error)); }
+        finally { deleteLock.current = false; if (mounted.current) setDeleting(false); }
       } },
     ]);
 
@@ -43,7 +51,7 @@ export default function ContractDetailScreen() {
                   <Pressable onPress={() => navigate(`/contracts/${id}/edit`)} accessibilityLabel="Chỉnh sửa" className="rounded-lg p-2 active:bg-slate-200">
                     <SquarePen size={16} color="#475569" />
                   </Pressable>
-                  <Pressable accessibilityLabel="Xoá hợp đồng" onPress={confirmDelete} className="rounded-lg p-2 active:bg-rose-100">
+                  <Pressable disabled={deleting} accessibilityLabel="Xoá hợp đồng" onPress={confirmDelete} className="rounded-lg p-2 active:bg-rose-100">
                     <Trash2 size={16} color="#e11d48" />
                   </Pressable>
                 </View> : null
