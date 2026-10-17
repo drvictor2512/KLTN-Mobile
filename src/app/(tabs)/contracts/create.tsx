@@ -13,6 +13,8 @@ import { getInitials } from '@/lib/auth/user-display';
 import { goBack, replace } from '@/lib/navigate';
 import { ContractCreationSteps } from '@/components/contracts/contract-creation-steps';
 import Toast from 'react-native-toast-message';
+import { DatePickerField } from '@/components/contracthub/date-picker-field';
+import { ensureContractPartnerSigner, partnerSignerPayload } from '@/lib/signing/partner-signer';
 
 function GroupHeader({ icon: Icon, title, description }: { icon: typeof FileText; title: string; description: string }) {
   return (
@@ -44,6 +46,11 @@ export default function CreateContractScreen() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const resource = useContractResource(useCallback(() => id ? getContract(id) : Promise.resolve(null), [id]));
   useFocusEffect(useCallback(() => {
     const controller = new AbortController();
@@ -65,6 +72,7 @@ export default function CreateContractScreen() {
   const partnerItems = resource.data?.partner && !partners.some(item => item.id === resource.data?.partnerId)
     ? [resource.data.partner, ...partners] : partners;
   const partnerOptions = ['Chưa chọn', ...partnerItems.map(item => item.name + ' · ' + item.id)];
+  const selectedPartner = partnerItems.find(item => item.name + ' · ' + item.id === partner);
   const cancelTo = id ? '/contracts/' + id : '/contracts';
   const submit = async () => {
     if (savingRef.current) return;
@@ -92,7 +100,7 @@ export default function CreateContractScreen() {
         if (endDate !== (current.expiryDate?.slice(0, 10) ?? '')) payload.expiryDate = endDate || null;
         if (!Object.keys(payload).length) { setError('Không có thông tin nào thay đổi.'); return; }
         await updateContract(current.id, payload);
-        replace('/contracts/' + current.id);
+        if (mounted.current) replace('/contracts/' + current.id);
       } else {
         const created = await createContract({
           code: normalizedCode, title,
@@ -100,11 +108,20 @@ export default function CreateContractScreen() {
           ...(startDate ? { effectiveDate: startDate } : {}),
           ...(endDate ? { expiryDate: endDate } : {}),
         });
-        Toast.show({ type: 'success', text1: 'Đã lưu bản nháp. Tiếp tục tải tài liệu.' });
-        replace('/contracts/' + created.id + '/versions/new');
+        let partnerWarning = '';
+        if (selectedPartner) {
+          if (partnerSignerPayload(selectedPartner).success) {
+            try { await ensureContractPartnerSigner(created.id, selectedPartner); }
+            catch { partnerWarning = 'Chưa thêm được đối tác vào người ký. Bạn có thể thử lại ở màn Người ký.'; }
+          } else partnerWarning = 'Đối tác chưa có tên/email hợp lệ. Bổ sung thông tin hoặc thêm người ký thủ công.';
+        }
+        if (mounted.current) {
+          Toast.show({ type: partnerWarning ? 'info' : 'success', text1: 'Đã lưu bản nháp. Tiếp tục tải tài liệu.', ...(partnerWarning ? { text2: partnerWarning } : {}) });
+          replace('/contracts/' + created.id + '/versions/new');
+        }
       }
-    } catch (cause) { setError(errorMessage(cause)); }
-    finally { savingRef.current = false; setSaving(false); }
+    } catch (cause) { if (mounted.current) setError(errorMessage(cause)); }
+    finally { savingRef.current = false; if (mounted.current) setSaving(false); }
   };
   if (editing && !resource.data) return <ContractApiState error={resource.error} retry={resource.retry} fallback={cancelTo} />;
   if (editing && resource.data?.status !== 'DRAFT') return <ContractApiState error="Chỉ có thể sửa hợp đồng bản nháp." retry={resource.retry} fallback={cancelTo} />;
@@ -180,11 +197,13 @@ export default function CreateContractScreen() {
           />
           <View>
             <Text className="mb-1 text-xs font-semibold text-slate-700">Đối tác</Text>
-            <SelectField options={partnerOptions} value={partner} onChange={setPartner} />
+            <View pointerEvents={saving ? 'none' : 'auto'}><SelectField options={partnerOptions} value={partner} onChange={setPartner} /></View>
             <Text className="mt-1 text-[10px] text-slate-400">Không bắt buộc. Hiển thị tối đa 100 đối tác gần nhất.</Text>
+            {!editing && selectedPartner ? <Text className="mt-1 text-[11px] text-slate-500">{partnerSignerPayload(selectedPartner).success ? 'Đối tác này sẽ tự động được thêm vào người ký khi lưu bản nháp.' : 'Đối tác cần có tên và email hợp lệ để tự động thêm vào người ký. Bạn vẫn có thể thêm người ký thủ công sau.'}</Text> : null}
           </View>
           <Field
             label="Tên hợp đồng"
+            readOnly={saving}
             value={name}
             onChangeText={setName}
             placeholder="Hợp đồng cung cấp dịch vụ"
@@ -198,23 +217,18 @@ export default function CreateContractScreen() {
             title="Thời hạn hợp đồng"
             description="Có thể bổ sung sau; ngày hết hạn phải sau hoặc trùng ngày hiệu lực."
           />
-          <Field
+          <DatePickerField
             label="Ngày hiệu lực"
             value={startDate}
-            onChangeText={setStartDate}
-            placeholder="YYYY-MM-DD"
-            hint="Không bắt buộc"
-            inputClassName={inputClass}
-            right={<CalendarDays size={14} color="#94a3b8" />}
+            onChange={setStartDate}
+            disabled={saving}
           />
-          <Field
+          <DatePickerField
             label="Ngày hết hạn"
             value={endDate}
-            onChangeText={setEndDate}
-            placeholder="YYYY-MM-DD"
-            hint="Không bắt buộc"
-            inputClassName={inputClass}
-            right={<CalendarDays size={14} color="#94a3b8" />}
+            onChange={setEndDate}
+            minimumDate={startDate || undefined}
+            disabled={saving}
           />
         </View>
       </View>

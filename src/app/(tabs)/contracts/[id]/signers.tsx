@@ -16,6 +16,7 @@ import { useSigningResource } from '@/lib/signing/use-signing-resource';
 import { signerLabel, signerSchema, signingError } from '@/lib/signing/utils';
 import type { Invitation, Signer } from '@/lib/signing/types';
 import { goBack, navigate } from '@/lib/navigate';
+import { ensureContractPartnerSigner, findPartnerSigner, partnerSignerPayload } from '@/lib/signing/partner-signer';
 
 export default function ContractSignersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,19 +39,23 @@ export default function ContractSignersScreen() {
   const submitting = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const add = async (self = false) => {
-    if (submitting.current || resource.loading || resource.data?.contract.status !== 'DRAFT' || (self && !user)) return;
-    const parsed = signerSchema.safeParse(self && user ? { fullName: user.fullName, email: user.email, signerRole: 'Người tạo tài liệu' } : { fullName: name, email, signerRole: role });
+  const add = async (source: 'manual' | 'self' | 'partner' = 'manual') => {
+    if (submitting.current || resource.loading || resource.data?.contract.status !== 'DRAFT' || (source === 'self' && !user)) return;
+    const partner = resource.data.contract.partner;
+    if (source === 'partner' && !partner) return;
+    const parsed = signerSchema.safeParse(source === 'self' && user ? { fullName: user.fullName, email: user.email, signerRole: 'Người tạo tài liệu' }
+      : source === 'partner' && partner ? { fullName: partner.name, email: partner.email ?? '', signerRole: 'Đối tác' }
+      : { fullName: name, email, signerRole: role });
     if (!parsed.success) { setError(parsed.error.issues.map(issue => issue.message).join(' ')); return; }
     submitting.current = true; setBusy(true); setError('');
     try {
-      const result = await createContractSigner(id, parsed.data);
+      const result = source === 'partner' && partner ? await ensureContractPartnerSigner(id, partner) : await createContractSigner(id, parsed.data);
       if (!mounted.current) return;
       resource.updateData(previous => previous?.contract.id === id ? {
         ...previous, signers: [...previous.signers.filter(signer => signer.id !== result.signer.id), result.signer],
       } : previous);
       if (result.invitationToken && result.invitationExpiresAt) setVisibleInvitation({ signerName: result.signer.fullName, invitation: { invitationToken: result.invitationToken, invitationExpiresAt: result.invitationExpiresAt, invitationDeliveryStatus: result.signer.invitationDeliveryStatus } });
-      if (!self) { setName(''); setEmail(''); setRole(''); }
+      if (source === 'manual') { setName(''); setEmail(''); setRole(''); }
       await resource.refresh();
       if (mounted.current) Toast.show({ type: 'success', text1: 'Đã thêm người ký.' });
     } catch (cause) {
@@ -113,6 +118,10 @@ export default function ContractSignersScreen() {
     <Card className="gap-3">
       <Text className="text-sm font-semibold text-slate-900">Danh sách người ký</Text>
       <Text className="text-[11px] text-slate-500">{signers.length} người ký · {signers.filter(signer => signer.status === 'SIGNED').length} đã ký</Text>
+      {canManage && contract.partner && !findPartnerSigner(signers, contract.partner) ? <View className="gap-2 rounded-lg bg-blue-50 p-3">
+        <Text className="text-xs text-slate-600">{partnerSignerPayload(contract.partner).success ? `Đối tác ${contract.partner.name} chưa có trong danh sách người ký.` : 'Đối tác chưa có tên/email hợp lệ để thêm vào người ký. Hãy bổ sung thông tin đối tác hoặc thêm người ký thủ công.'}</Text>
+        {partnerSignerPayload(contract.partner).success ? <PrimaryButton label="Thêm đối tác vào người ký" icon={UserPlus} disabled={busy || resource.loading} onPress={() => void add('partner')} /> : null}
+      </View> : null}
       {signers.length ? signers.map(signer => <View key={signer.id} className="gap-1 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
         <View className="flex-row items-center justify-between">
           <Text className="flex-1 text-xs font-semibold text-slate-800">{signer.fullName}</Text>
@@ -136,7 +145,7 @@ export default function ContractSignersScreen() {
         <Text className="text-xs font-semibold text-slate-900">Người tạo và người ký là hai vai trò riêng</Text>
         <Text className="text-[11px] leading-relaxed text-slate-600">Người tạo tài liệu không tự động trở thành người ký. Nếu bạn cần ký, hãy thêm chính mình trước khi mở quy trình ký.</Text>
       </View></View>
-      {canManage && !mySigner ? <PrimaryButton label="Tôi cũng là người ký" icon={UserPlus} disabled={busy || resource.loading || !user} onPress={() => void add(true)} /> : mySigner && !canManage ? <SecondaryButton label="Mở lượt ký của tôi" onPress={() => navigate('/to-sign')} /> : mySigner ? <Text className="text-xs text-slate-600">Bạn đã có trong danh sách người ký.</Text> : null}
+      {canManage && !mySigner ? <PrimaryButton label="Tôi cũng là người ký" icon={UserPlus} disabled={busy || resource.loading || !user} onPress={() => void add('self')} /> : mySigner && !canManage ? <SecondaryButton label="Mở lượt ký của tôi" onPress={() => navigate('/to-sign')} /> : mySigner ? <Text className="text-xs text-slate-600">Bạn đã có trong danh sách người ký.</Text> : null}
     </View>
     {canManage ? <>
       <View className="gap-2.5">
