@@ -40,6 +40,7 @@ export async function verifyGuestOtp(value: string, code: string) {
   return authorization;
 }
 export async function loadGuestSigningDocument(id: string, token: string, signal?: AbortSignal): Promise<LoadedSigningDocument> {
+  if (!token.trim()) throw new Error('Phiên ký khách không hợp lệ. Vui lòng xác minh lại OTP.');
   const web = Platform.OS === 'web';
   const response = await unauthenticatedApiClient.get<Blob | ArrayBuffer>(`/guest-signing/signers/${signerId(id)}/document`, {
     headers: { Authorization: `Bearer ${token}` }, responseType: web ? 'blob' : 'arraybuffer', signal, timeout: 120000,

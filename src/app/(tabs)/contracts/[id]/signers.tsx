@@ -1,3 +1,4 @@
+import { ReminderPanel } from '@/components/notifications/reminder-panel';
 import { DocumentLifecyclePanel } from '@/components/contracts/document-lifecycle-panel';
 import { signingDeadlineReason } from '@/lib/document-lifecycle/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -118,6 +119,7 @@ export default function ContractSignersScreen() {
     </View><ContractTabs active="signers" contractId={id} variant="soft" />
   </View>} contentClassName="px-4 py-4 gap-4 pb-8">
     <DocumentLifecyclePanel document={contract} kind="contract" />
+    <ReminderPanel key={contract.id} kind="contract" documentId={contract.id} />
     {resource.error ? <><Text accessibilityRole="alert" className="text-xs text-rose-600">{resource.error}</Text><SecondaryButton label="Tải lại người ký" onPress={resource.retry} /></> : null}
     {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
     <Card className="gap-3">

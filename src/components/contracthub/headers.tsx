@@ -1,9 +1,9 @@
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import type { ComponentType, ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { PublicBackButton } from './public-back-button';
 import {
   AlignJustify,
-  Bell,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -38,12 +38,7 @@ export function MainHeader({
       <Logo />
       {variant === 'dashboard' ? (
         <View className="flex-row items-center gap-2.5">
-          <Pressable
-            accessibilityLabel="Thông báo"
-            onPress={() => navigate('/notifications')}
-            className="h-8 w-8 items-center justify-center rounded-full active:bg-slate-100">
-            <Bell size={20} color="#64748b" strokeWidth={1.8} />
-          </Pressable>
+          <NotificationBell />
           <Pressable
             onPress={() => navigate('/profile')}
             className="flex-row items-center gap-1.5 border-l border-slate-200 pl-2.5">

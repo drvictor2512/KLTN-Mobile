@@ -1,3 +1,4 @@
+import { ReminderPanel } from '@/components/notifications/reminder-panel';
 import { DocumentLifecyclePanel } from '@/components/contracts/document-lifecycle-panel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -44,6 +45,7 @@ export default function AppendixDetailScreen() {
     </Card>
     <DocumentLifecyclePanel document={appendix} kind="appendix" />
     <AppendixSigners key={appendix.id} contract={contract} appendix={appendix} onStarted={resource.retry} />
+    <ReminderPanel key={'reminders-' + appendix.id} kind="appendix" documentId={appendix.id} />
     {appendix.finalizationStatus !== 'NOT_STARTED' ? <FinalArtifactCard key={'final-' + appendix.id} targetType="appendix" documentId={appendix.id} documentLabel={'phụ lục ' + appendix.code} finalizationStatus={appendix.finalizationStatus} finalizationAttempts={appendix.finalizationAttempts} finalizationError={appendix.finalizationError} onGenerationSettled={resource.retry} /> : null}
     {appendix.status !== 'DRAFT' ? <AppendixBlockchain key={'chain-' + appendix.id} appendix={appendix} /> : null}
     {appendix.status !== 'DRAFT' ? <PublicVerificationPanel key={'qr-' + appendix.id} type="APPENDIX" documentId={appendix.id} documentLabel={'phụ lục ' + appendix.code} /> : null}

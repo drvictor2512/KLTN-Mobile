@@ -36,6 +36,8 @@ export function getAuditLogPresentation(log: AuditLog): AuditLogPresentation {
   const code = text(metadata, 'code');
 
   switch (log.action) {
+    case 'SIGNING_REMINDER_QUEUED':
+      return { title: 'Đã xếp hàng nhắc ký', description: 'Hệ thống đã lưu lời nhắc cho một người còn chờ ký. Đây chưa phải xác nhận email đã gửi hoặc người nhận đã đọc.' };
     case 'SIGNING_DECLINED':
       return {
         title: 'Người tham gia đã từ chối ký',

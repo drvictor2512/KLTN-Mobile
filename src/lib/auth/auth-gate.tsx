@@ -22,7 +22,7 @@ export function AuthGate({ children }: PropsWithChildren) {
 
     const rootSegment = segments[0] as string | undefined;
     const inAuthGroup = rootSegment === '(auth)';
-    const inProtectedGroup = rootSegment === '(tabs)';
+    const inProtectedGroup = rootSegment === '(tabs)' || rootSegment === 'notifications';
 
     if (status === 'authenticated' && inAuthGroup) {
       router.replace('/(tabs)/dashboard');
@@ -35,7 +35,7 @@ export function AuthGate({ children }: PropsWithChildren) {
   }, [status, segments, router, inAdminGroup]);
 
   // Do not mount protected screens (and their API effects) before redirecting.
-  if (segments[0] === '(tabs)' && status !== 'authenticated' &&
+  if ((segments[0] === '(tabs)' || segments[0] === 'notifications') && status !== 'authenticated' &&
       !(inAdminGroup && (status === 'loading' || status === 'error'))) return null;
 
   return <>{children}</>;
