@@ -30,7 +30,7 @@ export function readVerificationCode(input: string) {
   }
   return value;
 }
-export function qrError(error: unknown) {
+export function qrError(error: unknown, finalArtifact = false) {
   const messages: Record<string, { title: string; message: string; retryable: boolean }> = {
     PUBLICATION_TARGET_NOT_FOUND: { title: 'Chưa thể phát hành mã xác minh', message: 'Tài liệu phải thuộc tài khoản hiện tại, đúng phiên bản ký và có anchor đã xác nhận.', retryable: false },
     PUBLIC_VERIFICATION_NOT_FOUND: { title: 'Liên kết xác minh không còn hiệu lực', message: 'Mã xác minh không tồn tại, đã bị thay thế hoặc đường dẫn không hợp lệ. Hãy yêu cầu chủ tài liệu cung cấp QR mới.', retryable: false },
@@ -38,5 +38,5 @@ export function qrError(error: unknown) {
     BLOCKCHAIN_VERIFICATION_UNAVAILABLE: { title: 'Dịch vụ xác minh tạm thời không khả dụng', message: 'Chưa thể đọc blockchain lúc này. Điều này không có nghĩa tài liệu không hợp lệ; hãy thử lại sau.', retryable: true },
   };
   if (error instanceof ApiError && error.code && messages[error.code]) return messages[error.code];
-  return { title: 'Không thể xác minh tài liệu', message: blockchainError(error), retryable: !(error instanceof ApiError) || error.status === 0 || error.status >= 500 };
+  return { title: 'Không thể xác minh tài liệu', message: blockchainError(error, false, finalArtifact ? 50 : 20), retryable: !(error instanceof ApiError) || error.status === 0 || error.status >= 500 };
 }

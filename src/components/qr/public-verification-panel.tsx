@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 import { QrCode } from 'lucide-react-native';
 import { Card, PrimaryButton, SecondaryButton } from '@/components/contracthub/ui';
 import { SigningConfirmation } from '@/components/signing/confirmation-dialog';
-import { issueAppendixVerification, issueContractVersionVerification } from '@/lib/qr/api';
+import { issueAppendixVerification, issueContractVersionVerification, issueFinalArtifactVerification } from '@/lib/qr/api';
 import { publicVerificationUrl, qrError, verificationRoute } from '@/lib/qr/utils';
 import type { IssuedVerification } from '@/lib/qr/types';
 import { navigate } from '@/lib/navigate';
@@ -29,7 +29,7 @@ export function PublicVerificationPanel({ type, documentId, documentLabel }: { t
     if (lock.current || !controller || controller.signal.aborted) return;
     lock.current = true; setBusy(true); setError('');
     try {
-      const result = type === 'CONTRACT_VERSION' ? await issueContractVersionVerification(documentId, controller.signal) : await issueAppendixVerification(documentId, controller.signal);
+      const result = type === 'CONTRACT_VERSION' ? await issueContractVersionVerification(documentId, controller.signal) : type === 'FINAL_ARTIFACT' ? await issueFinalArtifactVerification(documentId, controller.signal) : await issueAppendixVerification(documentId, controller.signal);
       if (controller.signal.aborted) return;
       if (result.targetType !== type || !result.verificationCode?.trim()) throw new Error('Mã xác minh trả về không hợp lệ.');
       setIssued(result); setOpen(false);
@@ -108,7 +108,7 @@ function IssuedQr({ result }: { result: IssuedVerification }) {
     } finally { try { if (file.exists) file.delete(); } catch { /* The OS can clean up the cache. */ } }
   });
   return <Card className="gap-3"><Text className="text-sm font-bold text-slate-900">Mã QR xác minh đã sẵn sàng</Text>
-    <Text className="text-xs text-slate-500">{result.targetType === 'CONTRACT_VERSION' ? 'Phiên bản hợp đồng' : 'Phụ lục'} · Phát hành lúc {new Date(result.issuedAt).toLocaleString('vi-VN')}</Text>
+    <Text className="text-xs text-slate-500">{result.targetType === 'CONTRACT_VERSION' ? 'Phiên bản hợp đồng' : result.targetType === 'FINAL_ARTIFACT' ? 'PDF ký cuối' : 'Phụ lục'} · Phát hành lúc {new Date(result.issuedAt).toLocaleString('vi-VN')}</Text>
     {qr.path ? <View className="items-center rounded-xl border border-slate-200 bg-white p-4"><Svg ref={svg} width={260} height={260} viewBox={'0 0 ' + qr.size + ' ' + qr.size} accessibilityLabel="QR xác minh tài liệu"><Rect x={0} y={0} width={qr.size} height={qr.size} fill="#ffffff" /><Path d={qr.path} fill="#0f172a" /></Svg></View> : <Text className="text-xs text-rose-600">{qr.error}</Text>}
     <Text selectable className="text-xs text-brand">{qr.url || result.verificationCode}</Text>
     {message ? <Text className="text-xs text-slate-600">{message}</Text> : null}

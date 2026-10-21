@@ -1,5 +1,6 @@
 export type AnchorStatus = 'PENDING' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED';
 interface AnchorBase {
+  isCurrentDeployment?: boolean;
   id: string; finalArtifactId: string | null;
   merkleRoot: string; strategy: 'INDIVIDUAL' | 'FIXED_BATCH' | 'ADAPTIVE_BATCH'; status: AnchorStatus; itemCount: number;
   txHash: string | null; gasUsed: string | null; blockNumber: string | null;
@@ -10,13 +11,18 @@ interface AnchorBase {
   createdAt: string; broadcastAt: string | null; submittedAt: string | null;
   lastCheckedAt: string | null; nextCheckAt: string | null; confirmedAt: string | null;
 }
-export interface VersionVerification {
+export type BlockchainVerificationStatus = 'VERIFIED' | 'TRANSACTION_NOT_FOUND' | 'NETWORK_MISMATCH' | 'DEPLOYMENT_MISMATCH' | 'TRANSACTION_REVERTED' | 'PENDING_CONFIRMATIONS' | 'EVIDENCE_MISMATCH';
+export interface BlockchainVerificationMetadata {
+  blockchainStatus: BlockchainVerificationStatus;
+  chainId: string | null; configuredChainId: string | null; contractAddress: string | null;
+}
+export interface VersionVerification extends BlockchainVerificationMetadata {
   verified: boolean; contractId: string; contractVersionId: string; anchorBatchId: string;
   fileHash: string; uploadedFileHash: string | null; merkleRoot: string; txHash: string;
   chainBatchId: string | null; chainTimestamp: string | null; executor: string | null;
   checks: {
     uploadedFileMatchesVersion: boolean | null; fileHashMatchesAnchor: boolean; merkleProofValid: boolean;
-    transactionConfirmed: boolean; onChainRootMatches: boolean;
+    transactionConfirmed: boolean; onChainRootMatches: boolean | null;
   };
 }
 

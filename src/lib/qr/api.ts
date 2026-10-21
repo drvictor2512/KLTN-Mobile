@@ -1,7 +1,6 @@
-import { Platform } from 'react-native';
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import { apiClient, unauthenticatedApiClient } from '@/lib/api/api-client';
-import { validateDocument } from '@/lib/contracts/api';
+import { verificationFilePayload, verificationUploadConfig } from '@/lib/blockchain/verification-file';
 import type { IssuedVerification, PublicVerification } from './types';
 
 function uuid(id: string) {
@@ -22,23 +21,9 @@ export async function issueAppendixVerification(id: string, signal?: AbortSignal
 export async function verifyPublicDocument(code: string, signal?: AbortSignal) {
   return (await unauthenticatedApiClient.get<PublicVerification>(path(code), { timeout: 30000, signal })).data;
 }
-export async function verifyPublicDocumentFile(code: string, file: DocumentPickerAsset, signal?: AbortSignal) {
-  const url = path(code); validateDocument(file);
-  const form = new FormData();
-  if (Platform.OS === 'web') {
-    if (!file.file) throw new Error('Vui lòng chọn lại file cần đối chiếu.');
-    form.append('file', file.file, file.name);
-  } else {
-    const declared = file.mimeType?.toLowerCase();
-    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-    const type = declared && ['application/pdf', 'image/png', 'image/jpeg'].includes(declared) ? declared
-      : ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' } as Record<string, string>)[extension] ?? 'application/octet-stream';
-    form.append('file', { uri: file.uri, name: file.name, type } as unknown as Blob);
-  }
-  return (await unauthenticatedApiClient.post<PublicVerification>(url + '/file', form, {
-    timeout: 30000, signal,
-    ...(Platform.OS !== 'web' ? { transformRequest: [(body: FormData, headers: import('axios').AxiosRequestHeaders) => {
-      headers.setContentType('multipart/form-data'); return body;
-    }] } : {}),
-  })).data;
+export async function issueFinalArtifactVerification(id: string, signal?: AbortSignal) {
+  return (await apiClient.post<IssuedVerification>(`/qr/final-artifact/${uuid(id)}`, undefined, { signal })).data;
+}
+export async function verifyPublicDocumentFile(code: string, file: DocumentPickerAsset, signal?: AbortSignal, targetType: IssuedVerification['targetType'] = 'CONTRACT_VERSION') {
+  return (await unauthenticatedApiClient.post<PublicVerification>(path(code) + '/file', verificationFilePayload(file, targetType === 'FINAL_ARTIFACT'), verificationUploadConfig(signal, targetType === 'FINAL_ARTIFACT'))).data;
 }

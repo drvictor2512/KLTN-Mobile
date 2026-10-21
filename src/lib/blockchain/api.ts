@@ -1,7 +1,6 @@
-import { Platform } from 'react-native';
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import { apiClient } from '@/lib/api/api-client';
-import { validateDocument } from '@/lib/contracts/api';
+import { verificationFilePayload as filePayload, verificationUploadConfig as uploadConfig } from './verification-file';
 import type { AppendixAnchor, AppendixVerification, DocumentAnchor, VersionAnchor, VersionVerification } from './types';
 
 const timeout = 30000;
@@ -38,26 +37,6 @@ export async function verifyAppendixFile(appendixId: string, file: DocumentPicke
   uuid(appendixId);
   return (await apiClient.post<AppendixVerification>(`/blockchain/verify/appendix/${appendixId}/file`, filePayload(file), uploadConfig(signal))).data;
 }
-function filePayload(file: DocumentPickerAsset) {
-  validateDocument(file);
-  const form = new FormData();
-  if (Platform.OS === 'web') {
-    if (!file.file) throw new Error('Vui lòng chọn lại tệp cần xác minh.');
-    form.append('file', file.file, file.name);
-  } else {
-    const declared = file.mimeType?.toLowerCase();
-    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-    const type = declared && ['application/pdf', 'image/png', 'image/jpeg'].includes(declared) ? declared
-      : ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' } as Record<string, string>)[extension] ?? 'application/octet-stream';
-    form.append('file', { uri: file.uri, name: file.name, type } as unknown as Blob);
-  }
-  return form;
-}
-function uploadConfig(signal?: AbortSignal): import('axios').AxiosRequestConfig {
-  return {
-    timeout, signal,
-    ...(Platform.OS !== 'web' ? { transformRequest: [(body: FormData, headers: import('axios').AxiosRequestHeaders) => {
-      headers.setContentType('multipart/form-data'); return body;
-    }] } : {}),
-  };
+export async function releaseMissingAnchor(batchId: string, signal?: AbortSignal) {
+  return (await apiClient.post<DocumentAnchor>(`/blockchain/anchors/${uuid(batchId)}/release-missing`, undefined, { timeout, signal })).data;
 }

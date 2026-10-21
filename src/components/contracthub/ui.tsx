@@ -137,6 +137,7 @@ export function SecondaryButton({
   onPress,
   icon: Icon,
   iconRight: IconRight,
+  disabled,
   className = '',
   textClassName = 'text-xs',
 }: {
@@ -144,6 +145,7 @@ export function SecondaryButton({
   onPress?: () => void;
   icon?: IconType;
   iconRight?: IconType;
+  disabled?: boolean;
   className?: string;
   textClassName?: string;
 }) {
@@ -151,8 +153,10 @@ export function SecondaryButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
       onPress={onPress}
-      className={`flex-row items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 shadow-sm active:bg-slate-50 ${className}`}>
+      className={`flex-row items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 shadow-sm active:bg-slate-50 ${disabled ? 'opacity-50' : ''} ${className}`}>
       <View style={{ width: '100%', minWidth: 0, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
         {Icon ? <View style={{ width: 14, height: 14, flexShrink: 0 }}><Icon size={14} color="#64748b" /></View> : null}
         <Text numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1, minWidth: 0, textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false }} className={`font-semibold text-slate-700 ${textClassName}`}>{label}</Text>
