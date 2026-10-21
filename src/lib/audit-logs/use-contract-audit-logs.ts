@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { onDocumentChange } from '@/lib/document-lifecycle/events';
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ApiError } from '@/lib/api/api-error';
@@ -26,5 +28,6 @@ export function useContractAuditLogs(contractId: string, page: number) {
     return () => controller.abort();
   }, [contractId, page, revision]));
   const retry = useCallback(() => setRevision(value => value + 1), []);
+  useEffect(() => onDocumentChange(retry), [retry]);
   return { data, loading, error, retry };
 }

@@ -18,7 +18,7 @@ export function DeleteAppendixDialog({ appendix, contractStatus, onClose, onDele
   const close = () => { if (!lock.current) onClose(); };
   const confirm = async () => {
     if (lock.current) return;
-    if (!canChangeAppendix(contractStatus, appendix.status)) { setError('Chỉ có thể xoá phụ lục bản nháp khi trạng thái hợp đồng cho phép.'); return; }
+    if (!canChangeAppendix(contractStatus, appendix.status, appendix.parentArchivedAt, appendix.archivedAt)) { setError('Chỉ có thể xoá phụ lục bản nháp khi trạng thái hợp đồng cho phép.'); return; }
     lock.current = true; setBusy(true); setError('');
     try {
       await deleteAppendix(appendix.id, appendix.contractId);

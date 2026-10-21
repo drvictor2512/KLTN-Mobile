@@ -1,5 +1,6 @@
-﻿export type SignerStatus = 'PENDING' | 'OTP_VERIFIED' | 'SIGNED' | 'DECLINED' | 'EXPIRED';
+﻿export type SignerStatus = 'PENDING' | 'OTP_VERIFIED' | 'SIGNED' | 'DECLINED' | 'EXPIRED' | 'CANCELLED';
 export interface Signer {
+  declinedAt?: string | null; declineReason?: string | null;
   id: string; contractId: string; appendixId: string | null; userId: string | null;
   fullName: string; email: string; signerRole: string | null; status: SignerStatus;
   signatureImageUrl: string | null; signedAt: string | null;
@@ -14,6 +15,7 @@ export interface SigningDocument {
   versionId: string | null; versionNumber: number | null; fileHash: string;
 }
 export interface SigningAssignment extends Signer {
+  canViewDocument?: boolean; documentStatus?: string | null; closureReason?: string | null;
   document: SigningDocument | null; canSign: boolean;
   assignmentState: 'CONFIGURED' | 'OPEN' | 'SIGNED' | 'DECLINED' | 'EXPIRED' | 'UNAVAILABLE';
   canSignReason: string | null;

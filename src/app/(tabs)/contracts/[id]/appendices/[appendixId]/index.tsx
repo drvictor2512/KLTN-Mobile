@@ -1,3 +1,4 @@
+import { DocumentLifecyclePanel } from '@/components/contracts/document-lifecycle-panel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -29,8 +30,8 @@ export default function AppendixDetailScreen() {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} />;
   const { contract, appendix } = resource.data;
-  const canChange = canChangeAppendix(contract.status, appendix.status);
-  const disabledReason = appendixChangesDisabledReason(contract.status) ?? (appendix.status !== 'DRAFT' ? 'Phụ lục đã rời trạng thái bản nháp và không thể thay đổi.' : undefined);
+  const canChange = canChangeAppendix(contract.status, appendix.status, contract.archivedAt, appendix.archivedAt);
+  const disabledReason = (appendix.archivedAt ? 'Hồ sơ đang lưu trữ. Hãy khôi phục trước khi thay đổi.' : undefined) ?? appendixChangesDisabledReason(contract.status, contract.archivedAt) ?? (appendix.status !== 'DRAFT' ? 'Phụ lục đã rời trạng thái bản nháp và không thể thay đổi.' : undefined);
   const openFile = async () => { try { await openDocument(appendix.fileUrl); } catch (cause) { if (mounted.current) setError(appendixError(cause)); } };
   return <Screen header={<View className="border-b border-slate-200 bg-white px-4 pb-3 pt-2"><BackBar label="Phụ lục hợp đồng" fallback={'/contracts/' + id + '/appendix'} /><Text className="mt-3 text-xl font-bold text-slate-900">{appendix.title}</Text><Text className="mt-1 text-xs text-slate-500">{contract.code} · {contract.title}</Text></View>} contentClassName="gap-4 px-4 py-4">
     {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
@@ -41,6 +42,7 @@ export default function AppendixDetailScreen() {
       <SecondaryButton label="Mở tài liệu phụ lục" onPress={() => void openFile()} />
       {canChange ? <><PrimaryButton label="Chỉnh sửa phụ lục" icon={Pencil} onPress={() => navigate('/contracts/' + id + '/appendices/' + appendix.id + '/edit')} /><SecondaryButton label="Xoá phụ lục" icon={Trash2} onPress={() => setDeleting(true)} /></> : <Text className="text-xs text-amber-700">{disabledReason}</Text>}
     </Card>
+    <DocumentLifecyclePanel document={appendix} kind="appendix" />
     <AppendixSigners key={appendix.id} contract={contract} appendix={appendix} onStarted={resource.retry} />
     {appendix.finalizationStatus !== 'NOT_STARTED' ? <FinalArtifactCard key={'final-' + appendix.id} targetType="appendix" documentId={appendix.id} documentLabel={'phụ lục ' + appendix.code} finalizationStatus={appendix.finalizationStatus} finalizationAttempts={appendix.finalizationAttempts} finalizationError={appendix.finalizationError} onGenerationSettled={resource.retry} /> : null}
     {appendix.status !== 'DRAFT' ? <AppendixBlockchain key={'chain-' + appendix.id} appendix={appendix} /> : null}

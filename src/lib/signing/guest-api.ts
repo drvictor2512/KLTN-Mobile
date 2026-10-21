@@ -1,3 +1,5 @@
+import { decisionReason } from '@/lib/document-lifecycle/api';
+import { emitDocumentChange } from '@/lib/document-lifecycle/events';
 import { Platform } from 'react-native';
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import { unauthenticatedApiClient } from '@/lib/api/api-client';
@@ -74,4 +76,10 @@ export async function signAsGuest(authorization: GuestSigningAuthorization, sign
       headers.setContentType('multipart/form-data'); return body;
     }] } : {}),
   })).data;
+}
+
+export async function declineAsGuest(authorization: GuestSigningAuthorization, reason: string) {
+  if (!validGuestAuthorization(authorization)) throw new Error('Phiên ký đã hết hạn. Vui lòng xác minh lại OTP.');
+  const { data } = await unauthenticatedApiClient.post<Signer>(`/guest-signing/signers/${signerId(authorization.signerId)}/decline`, { guestSigningToken: authorization.guestSigningToken, reason: decisionReason(reason) });
+  emitDocumentChange(); return data;
 }

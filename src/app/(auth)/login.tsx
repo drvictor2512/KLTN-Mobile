@@ -256,6 +256,7 @@ export default function LoginScreen() {
                 </View>
               </View>
 
+              <Pressable disabled={isSubmitting} onPress={() => navigate('/forgot-password')}><Text className="text-right text-sm font-semibold text-blue-600">Quên mật khẩu?</Text></Pressable>
               {/* Login button */}
               <Pressable
                 onPress={() => void handleSubmit()}

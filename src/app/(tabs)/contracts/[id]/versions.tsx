@@ -50,7 +50,7 @@ export default function ContractVersionsScreen() {
           </View>
           <StatusBadge status={contract.status} />
         </View>
-        {contract.status === 'DRAFT' ? <View className="mt-3.5 border-t border-slate-100 pt-3">
+        {contract.status === 'DRAFT' && !contract.archivedAt ? <View className="mt-3.5 border-t border-slate-100 pt-3">
           <Pressable onPress={() => navigate(`/contracts/${id}/versions/new`)} className="flex-row items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-3 py-2 shadow-sm active:opacity-80">
             <Plus size={16} color="#fff" />
             <Text className="text-xs font-semibold text-white">{versions.length ? 'Tạo phiên bản' : 'Tải tài liệu hợp đồng'}</Text>
@@ -68,10 +68,10 @@ export default function ContractVersionsScreen() {
             Danh sách phiên bản ({versions.length})
           </Text>
         </View>
-        {contract.status !== 'DRAFT' ? <Text className="text-xs text-slate-500">Không thể tạo phiên bản mới vì hợp đồng không còn là bản nháp.</Text> : null}
+        {contract.status !== 'DRAFT' || contract.archivedAt ? <Text className="text-xs text-slate-500">Không thể tạo phiên bản mới vì hợp đồng không còn là bản nháp.</Text> : null}
         {!versions.length ? <EmptyState icon={Plus} title="Chưa có phiên bản"
           description={contract.status === 'DRAFT' ? 'Tải tài liệu đầu tiên để hoàn tất việc tạo hợp đồng.' : 'Hợp đồng hiện chưa có phiên bản tài liệu.'}
-          actionLabel={contract.status === 'DRAFT' ? 'Tạo phiên bản đầu tiên' : undefined}
+          actionLabel={contract.status === 'DRAFT' && !contract.archivedAt ? 'Tạo phiên bản đầu tiên' : undefined}
           actionIcon={Plus} onAction={() => navigate(`/contracts/${id}/versions/new`)} /> : null}
         {versions.map(version => <View key={version.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <View className="mb-2.5 flex-row items-start justify-between">

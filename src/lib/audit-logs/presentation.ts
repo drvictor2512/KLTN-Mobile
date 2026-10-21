@@ -36,6 +36,49 @@ export function getAuditLogPresentation(log: AuditLog): AuditLogPresentation {
   const code = text(metadata, 'code');
 
   switch (log.action) {
+    case 'SIGNING_DECLINED':
+      return {
+        title: 'Người tham gia đã từ chối ký',
+        description:
+          text(metadata, 'reason') ??
+          'Yêu cầu ký đã kết thúc; bằng chứng cũ được giữ nguyên.',
+      };
+    case 'SIGNING_CANCELLED':
+      return {
+        title: 'Chủ sở hữu đã hủy yêu cầu ký',
+        description:
+          text(metadata, 'reason') ?? 'Yêu cầu ký chưa hoàn tất đã kết thúc.',
+      };
+    case 'SIGNING_EXPIRED':
+      return {
+        title: 'Yêu cầu ký đã hết hạn',
+        description:
+          text(metadata, 'reason') ?? 'Đã qua ngày hết hạn của hợp đồng.',
+      };
+    case 'DOCUMENT_ARCHIVED':
+      return {
+        title: 'Đã lưu trữ hồ sơ',
+        description:
+          'Hồ sơ rời danh sách làm việc; trạng thái hiệu lực và bằng chứng được giữ nguyên.',
+      };
+    case 'DOCUMENT_UNARCHIVED':
+      return {
+        title: 'Đã khôi phục hồ sơ',
+        description:
+          'Hồ sơ trở lại danh sách làm việc; không mở lại yêu cầu ký đã kết thúc.',
+      };
+    case 'DOCUMENT_ACTIVATED':
+      return {
+        title: 'Hồ sơ đến ngày hiệu lực',
+        description:
+          'Tài liệu đã ký đủ được chuyển sang trạng thái có hiệu lực theo ngày quản lý.',
+      };
+    case 'DOCUMENT_EXPIRED':
+      return {
+        title: 'Hồ sơ đã hết hạn',
+        description:
+          'Đã kết thúc ngày hết hạn theo giờ Việt Nam; tài liệu vẫn có thể được tra cứu, xác minh.',
+      };
     case 'CONTRACT_CREATED':
       return {
         title: 'Đã tạo hợp đồng',

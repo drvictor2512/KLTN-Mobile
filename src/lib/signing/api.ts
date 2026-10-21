@@ -1,3 +1,5 @@
+import { decisionReason } from '@/lib/document-lifecycle/api';
+import { emitDocumentChange } from '@/lib/document-lifecycle/events';
 import { Platform } from 'react-native';
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import { apiClient } from '@/lib/api/api-client';
@@ -85,3 +87,8 @@ export async function signAsRegistered(id: string, signature: DocumentPickerAsse
   })).data;
 }
 
+
+export async function declineAsRegistered(id: string, reason: string) {
+  const { data } = await apiClient.post<Signer>(`/signers/${uuid(id)}/decline`, { reason: decisionReason(reason) });
+  emitDocumentChange(); return data;
+}

@@ -1,3 +1,4 @@
+import { archiveOptions, archiveScopes } from '@/lib/document-lifecycle/utils';
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useEffect, useRef } from 'react';
@@ -12,7 +13,7 @@ import { useContractResource, errorMessage } from '@/lib/contracts/use-contract-
 import { navigate } from '@/lib/navigate';
 import { onDeletion, removeDeletedPageItem } from '@/lib/api/deletion-events';
 
-const statuses: ContractStatus[] = ['DRAFT', 'PENDING_SIGNATURE', 'PARTIALLY_SIGNED', 'SIGNED'];
+const statuses = Object.keys(statusLabels) as ContractStatus[];
 const statusOptions = ['Tất cả trạng thái', ...statuses.map(value => statusLabels[value])];
 
 function InfoCell({ label, value }: { label: string; value: string }) {
@@ -25,7 +26,7 @@ function InfoCell({ label, value }: { label: string; value: string }) {
 }
 
 function ContractCard({ contract, onDelete, deleting }: { contract: Contract; onDelete: () => void; deleting: boolean }) {
-  const isDraft = contract.status === 'DRAFT';
+  const isDraft = contract.status === 'DRAFT' && !contract.archivedAt;
   return (
     <View className="gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
       <View className="flex-row items-start justify-between">
@@ -33,7 +34,7 @@ function ContractCard({ contract, onDelete, deleting }: { contract: Contract; on
           <Text className="text-[11px] font-bold text-blue-600">{contract.code}</Text>
           <Text className="text-sm font-semibold leading-tight text-slate-900">{contract.title}</Text>
         </View>
-        <StatusBadge status={contract.status} />
+        <View className="items-end gap-1"><StatusBadge status={contract.status} />{contract.archivedAt ? <Text className="text-[10px] text-slate-500">Đã lưu trữ</Text> : null}</View>
       </View>
       <View className="flex-row flex-wrap rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 pb-1">
         <InfoCell label="Đối tác" value={contract.partner?.name ?? 'Chưa chọn'} />
@@ -64,6 +65,7 @@ function ContractCard({ contract, onDelete, deleting }: { contract: Contract; on
 }
 
 export default function ContractsScreen() {
+  const [archive, setArchive] = useState('Đang làm việc');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(statusOptions[0]);
   const [partners, setPartners] = useState<Partner[]>([]);
@@ -91,10 +93,11 @@ export default function ContractsScreen() {
   }, []));
   const partnerOptions = ['Tất cả đối tác', ...partners.map(item => item.name + ' · ' + item.id)];
   const load = useCallback(() => listContracts({
+    archive: archiveScopes[archiveOptions.indexOf(archive)] ?? 'working',
     page, limit: 10, search: query.trim() || undefined,
     status: statuses.find(value => statusLabels[value] === status),
     partnerId: partners.find(item => item.name + ' · ' + item.id === partner)?.id,
-  }), [page, query, status, partner, partners]);
+  }), [page, query, status, partner, partners, archive]);
   const resource = useContractResource(load);
   const { updateData, retry } = resource;
   useEffect(() => onDeletion(event => {
@@ -137,6 +140,7 @@ export default function ContractsScreen() {
       />
 
       <View className="gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+        <SelectField compact options={archiveOptions} value={archive} onChange={value => { setArchive(value); setPage(1); }} />
         <SearchField placeholder="Tìm theo mã hoặc tên hợp đồng..." value={query} onChangeText={value => { setQuery(value); setPage(1); }} />
         <View className="flex-row gap-2">
           <SelectField compact className="flex-1" options={statusOptions} value={status} onChange={value => { setStatus(value); setPage(1); }} />

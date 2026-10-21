@@ -1,3 +1,4 @@
+import { lifecycleErrorMessage } from '@/lib/document-lifecycle/error';
 import { z } from 'zod';
 import { ApiError } from '@/lib/api/api-error';
 import type { ContractStatus } from '@/lib/contracts/types';
@@ -30,16 +31,19 @@ export function toUpdateAppendixPayload(values: AppendixFormValues, appendix: Ap
   if (values.file) payload.file = values.file;
   return Object.keys(payload).length ? payload : null;
 }
-export function appendixChangesDisabledReason(status: ContractStatus): string | undefined {
+export function appendixChangesDisabledReason(status: ContractStatus, archivedAt?: string | null): string | undefined {
+  if (archivedAt) return 'Hồ sơ đang lưu trữ. Hãy khôi phục trước khi thay đổi phụ lục.';
+  if (status === 'REJECTED') return 'Hợp đồng đã bị từ chối ký không thể thay đổi phụ lục.';
   if (['DRAFT', 'SIGNED', 'ACTIVE', 'EXPIRED'].includes(status)) return undefined;
   if (status === 'PENDING_SIGNATURE' || status === 'PARTIALLY_SIGNED') return 'Không thể tạo hoặc thay đổi phụ lục trong khi hợp đồng gốc đang ký.';
   if (status === 'CANCELLED') return 'Hợp đồng đã huỷ không thể nhận thêm hoặc thay đổi phụ lục.';
   return 'Hợp đồng đã lưu trữ không thể nhận thêm hoặc thay đổi phụ lục.';
 }
-export function canChangeAppendix(contractStatus: ContractStatus, appendixStatus: Appendix['status']) {
-  return !appendixChangesDisabledReason(contractStatus) && appendixStatus === 'DRAFT';
+export function canChangeAppendix(contractStatus: ContractStatus, appendixStatus: Appendix['status'], contractArchivedAt?: string | null, appendixArchivedAt?: string | null) {
+  return !appendixArchivedAt && !appendixChangesDisabledReason(contractStatus, contractArchivedAt) && appendixStatus === 'DRAFT';
 }
 export function appendixError(error: unknown) {
+  const lifecycle = lifecycleErrorMessage(error); if (lifecycle) return lifecycle;
   const messages: Record<string, string> = {
     APPENDIX_NOT_FOUND: 'Không tìm thấy phụ lục hoặc bạn không có quyền truy cập.',
     APPENDIX_CODE_ALREADY_EXISTS: 'Mã phụ lục đã được sử dụng trong hợp đồng.',

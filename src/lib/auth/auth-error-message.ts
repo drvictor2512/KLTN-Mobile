@@ -1,6 +1,8 @@
 import { ApiError } from '@/lib/api/api-error';
 
 const errorMessages: Record<string, string> = {
+  PASSWORD_RESET_INVALID: 'Liên kết không hợp lệ, đã hết hạn hoặc đã dùng. Hãy yêu cầu liên kết mới.',
+  PASSWORD_RESET_RATE_LIMITED: 'Bạn đã gửi quá nhiều yêu cầu khôi phục. Vui lòng thử lại sau.',
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không chính xác.',
   CURRENT_PASSWORD_INVALID: 'Mật khẩu hiện tại không chính xác.',
   PASSWORD_UNCHANGED: 'Mật khẩu mới phải khác mật khẩu hiện tại.',

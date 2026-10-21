@@ -1,3 +1,4 @@
+import { signingDeadlineReason } from '@/lib/document-lifecycle/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { Send, UserPlus } from 'lucide-react-native';
@@ -11,7 +12,7 @@ import type { Appendix } from '@/lib/appendices/types';
 import type { Contract } from '@/lib/contracts/types';
 import { createAppendixSigner, listAppendixSigners, removeSigner, renewSignerInvitation, startAppendixSigning } from '@/lib/signing/api';
 import { useSigningResource } from '@/lib/signing/use-signing-resource';
-import { signerLabel, signerSchema, signingError } from '@/lib/signing/utils';
+import { signerLabel, signerSchema, signingError, canRenewSignerInvitation } from '@/lib/signing/utils';
 import type { Invitation, Signer } from '@/lib/signing/types';
 import { navigate } from '@/lib/navigate';
 
@@ -30,7 +31,8 @@ export function AppendixSigners({ contract, appendix, onStarted }: { contract: C
   const lock = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const canManage = canChangeAppendix(contract.status, appendix.status);
+  const canManage = canChangeAppendix(contract.status, appendix.status, contract.archivedAt, appendix.archivedAt);
+  const startReason = signingDeadlineReason(contract.expiryDate) ?? (!['SIGNED', 'ACTIVE'].includes(contract.status) ? 'Hợp đồng gốc phải được ký đủ và chưa hết hạn trước khi mời ký phụ lục.' : undefined);
   const mine = resource.data?.find(signer => !!user && signer.userId === user.id);
   const add = async (self = false) => {
     if (lock.current || !canManage || resource.loading || !resource.data || (self && !user)) return;
@@ -54,9 +56,10 @@ export function AppendixSigners({ contract, appendix, onStarted }: { contract: C
   const confirm = async () => {
     if (lock.current || resource.loading || !action) return;
     if (action.kind !== 'renew' && !canManage) { setDialogError('Chỉ có thể thay đổi người ký và mở ký khi phụ lục còn là bản nháp và hợp đồng cho phép.'); return; }
+    if (action.kind === 'start' && startReason) { setDialogError(startReason); return; }
     if (action.kind === 'start' && !resource.data?.length) { setDialogError('Cần thêm ít nhất một người ký trước khi mở ký.'); return; }
     if (action.kind === 'remove' && action.signer.status !== 'PENDING') { setDialogError('Chỉ người ký đang chờ mới có thể được xoá.'); return; }
-    if (action.kind === 'renew' && (action.signer.userId || action.signer.status === 'SIGNED' || action.signer.invitationDeliveryStatus === 'NOT_SENT')) return;
+    if (action.kind === 'renew' && !canRenewSignerInvitation(action.signer, appendix, contract)) { setDialogError('Yêu cầu ký đã kết thúc hoặc không còn cho phép gửi lời mời.'); return; }
     lock.current = true; setBusy(true); setDialogError('');
     try {
       if (action.kind === 'renew') {
@@ -84,9 +87,10 @@ export function AppendixSigners({ contract, appendix, onStarted }: { contract: C
     {resource.data?.map(signer => <View key={signer.id} className="gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
       <Text className="text-xs font-semibold text-slate-800">{signer.fullName}</Text><Text className="text-[11px] text-slate-500">{signer.email}</Text>
       <Text className="text-[11px] text-slate-500">{signer.signerRole ?? 'Chưa chỉ định vai trò'} · {signerLabel(signer, canManage)} · {signer.userId ? 'Tài khoản' : 'Khách'}</Text>
+      {signer.declineReason ? <Text className="text-xs text-rose-600">Lý do từ chối: {signer.declineReason}</Text> : null}
       {!signer.userId ? <><Text className="text-[11px] text-amber-600">{signer.invitationDeliveryStatus === 'SENT' ? 'Đã gửi lời mời' : signer.invitationDeliveryStatus === 'FAILED' ? 'Gửi lời mời thất bại' : signer.invitationDeliveryStatus === 'NOT_SENT' ? 'Sẽ gửi lời mời khi bắt đầu ký' : 'Đang gửi lời mời'}</Text>
         {signer.invitationExpiresAt ? <Text className="text-[11px] text-slate-500">Hết hạn: {new Date(signer.invitationExpiresAt).toLocaleString('vi-VN')}</Text> : null}
-        {signer.status !== 'SIGNED' && signer.invitationDeliveryStatus !== 'NOT_SENT' ? <SecondaryButton label="Tạo lại lời mời" onPress={() => open({ kind: 'renew', signer })} /> : null}
+        {canRenewSignerInvitation(signer, appendix, contract) ? <SecondaryButton label="Tạo lại lời mời" onPress={() => open({ kind: 'renew', signer })} /> : null}
       </> : null}
       {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
       {canManage && signer.status === 'PENDING' ? <SecondaryButton label="Xoá người ký" onPress={() => open({ kind: 'remove', signer })} /> : null}
@@ -99,7 +103,8 @@ export function AppendixSigners({ contract, appendix, onStarted }: { contract: C
       <Field label="Vai trò ký" value={role} onChangeText={setRole} maxLength={100} hint="Không bắt buộc" readOnly={busy} />
       <Text className="text-[11px] text-slate-500">Email đã đăng ký sẽ ký bằng tài khoản; khách sẽ nhận lời mời để xác minh OTP.</Text>
       <PrimaryButton icon={UserPlus} label={busy ? 'Đang xử lý...' : 'Thêm người ký'} disabled={busy || resource.loading || !resource.data} onPress={() => void add()} />
-      <PrimaryButton icon={Send} label="Bắt đầu ký phụ lục" disabled={busy || resource.loading || !resource.data?.length} onPress={() => open({ kind: 'start' })} />
+      <PrimaryButton icon={Send} label="Bắt đầu ký phụ lục" disabled={busy || resource.loading || !resource.data?.length || Boolean(startReason)} onPress={() => open({ kind: 'start' })} />
+      {startReason ? <Text className="text-xs text-amber-700">{startReason}</Text> : null}
       {resource.data?.length === 0 ? <Text className="text-xs text-amber-700">Cần thêm ít nhất một người ký trước khi bắt đầu.</Text> : null}
     </> : <Text className="text-xs text-slate-500">Chỉ có thể thay đổi danh sách người ký khi phụ lục còn là bản nháp và trạng thái hợp đồng cho phép.</Text>}
     {mine && !canManage ? <SecondaryButton label="Mở lượt ký của tôi" onPress={() => navigate('/to-sign')} /> : null}

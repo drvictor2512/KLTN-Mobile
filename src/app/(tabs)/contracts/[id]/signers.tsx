@@ -1,3 +1,5 @@
+import { DocumentLifecyclePanel } from '@/components/contracts/document-lifecycle-panel';
+import { signingDeadlineReason } from '@/lib/document-lifecycle/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -13,7 +15,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { getContract, listContractVersions } from '@/lib/contracts/api';
 import { createContractSigner, renewSignerInvitation, listContractSigners, removeSigner, startContractSigning } from '@/lib/signing/api';
 import { useSigningResource } from '@/lib/signing/use-signing-resource';
-import { signerLabel, signerSchema, signingError } from '@/lib/signing/utils';
+import { signerLabel, signerSchema, signingError, canRenewSignerInvitation } from '@/lib/signing/utils';
 import type { Invitation, Signer } from '@/lib/signing/types';
 import { goBack, navigate } from '@/lib/navigate';
 import { ensureContractPartnerSigner, findPartnerSigner, partnerSignerPayload } from '@/lib/signing/partner-signer';
@@ -65,6 +67,7 @@ export default function ContractSignersScreen() {
   const confirm = async () => {
     if (submitting.current || resource.loading || !resource.data) return;
     if (renewTarget) {
+      if (!canRenewSignerInvitation(renewTarget, resource.data.contract)) { setDialogError('Yêu cầu ký đã kết thúc hoặc không còn cho phép gửi lời mời.'); return; }
       if (renewTarget.userId || renewTarget.status === 'SIGNED' || renewTarget.invitationDeliveryStatus === 'NOT_SENT') return;
       submitting.current = true; setBusy(true); setDialogError('');
       try {
@@ -75,7 +78,8 @@ export default function ContractSignersScreen() {
       finally { submitting.current = false; if (mounted.current) setBusy(false); }
       return;
     }
-    if (resource.data.contract.status !== 'DRAFT') return;
+    if (resource.data.contract.status !== 'DRAFT' || resource.data.contract.archivedAt) return;
+    if (!removeTarget && signingDeadlineReason(resource.data.contract.expiryDate)) { setDialogError(signingDeadlineReason(resource.data.contract.expiryDate)!); return; }
     if (!removeTarget && (!versionId || !resource.data.versions.some(version => version.id === versionId))) {
       setDialogError('Vui lòng chọn phiên bản hợp đồng sẽ được ký.'); return;
     }
@@ -97,11 +101,11 @@ export default function ContractSignersScreen() {
   };
   if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} />;
   const { contract, versions, signers } = resource.data;
-  const canManage = contract.status === 'DRAFT';
+  const canManage = contract.status === 'DRAFT' && !contract.archivedAt;
   const mySigner = signers.find(signer => signer.userId === user?.id);
-  const blockedReason = !versions.length ? 'Cần tạo ít nhất một phiên bản hợp đồng trước khi bắt đầu.'
+  const blockedReason = signingDeadlineReason(contract.expiryDate) ?? (!versions.length ? 'Cần tạo ít nhất một phiên bản hợp đồng trước khi bắt đầu.'
     : !signers.length ? 'Cần thêm ít nhất một người ký trước khi bắt đầu.'
-    : '';
+    : '');
   const selectedVersion = versions.find(version => version.id === versionId);
   const versionOptions = ['Chọn một phiên bản', ...versions.map(version => 'Phiên bản ' + version.versionNumber + ' · ' + new Date(version.createdAt).toLocaleDateString('vi-VN'))];
   const closeDialog = () => { if (!submitting.current) { setRemoveTarget(undefined); setRenewTarget(undefined); setStartOpen(false); setVersionId(''); setDialogError(''); } };
@@ -113,6 +117,7 @@ export default function ContractSignersScreen() {
       </View><StatusBadge status={contract.status} /></View>
     </View><ContractTabs active="signers" contractId={id} variant="soft" />
   </View>} contentClassName="px-4 py-4 gap-4 pb-8">
+    <DocumentLifecyclePanel document={contract} kind="contract" />
     {resource.error ? <><Text accessibilityRole="alert" className="text-xs text-rose-600">{resource.error}</Text><SecondaryButton label="Tải lại người ký" onPress={resource.retry} /></> : null}
     {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
     <Card className="gap-3">
@@ -128,11 +133,12 @@ export default function ContractSignersScreen() {
           {canManage && signer.status === 'PENDING' ? <Pressable accessibilityLabel={'Xoá ' + signer.fullName} disabled={busy} onPress={() => { setDialogError(''); setRemoveTarget(signer); }} className="p-2"><Trash2 size={15} color="#e11d48" /></Pressable> : null}
         </View>
         <Text className="text-[11px] text-slate-500">{signer.email}</Text>
+        {signer.declineReason ? <Text className="text-xs text-rose-600">Lý do từ chối: {signer.declineReason}</Text> : null}
         <Text className="text-[11px] text-slate-500">{signer.signerRole ?? 'Chưa chỉ định vai trò'} · {signerLabel(signer, canManage)}</Text>
         {!signer.userId ? <>
           <Text className="text-[11px] text-amber-600">Khách · {signer.invitationDeliveryStatus === 'FAILED' ? 'Gửi lời mời thất bại' : signer.invitationDeliveryStatus === 'SENT' ? 'Đã gửi lời mời' : signer.invitationDeliveryStatus === 'NOT_SENT' ? 'Sẽ gửi khi bắt đầu ký' : 'Đang gửi lời mời'}</Text>
           {signer.invitationExpiresAt ? <Text className="text-[11px] text-slate-500">Hết hạn: {new Date(signer.invitationExpiresAt).toLocaleString('vi-VN')}</Text> : null}
-          {signer.status !== 'SIGNED' && signer.invitationDeliveryStatus !== 'NOT_SENT' ? <SecondaryButton label="Tạo lại lời mời" onPress={() => { if (!submitting.current) { setDialogError(''); setRenewTarget(signer); } }} /> : null}
+          {canRenewSignerInvitation(signer, contract) ? <SecondaryButton label="Tạo lại lời mời" onPress={() => { if (!submitting.current) { setDialogError(''); setRenewTarget(signer); } }} /> : null}
         </> : <Text className="text-[11px] text-slate-500">Tài khoản</Text>}
         {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
       </View>) : <Text className="text-xs text-slate-500">Chưa có người ký.</Text>}

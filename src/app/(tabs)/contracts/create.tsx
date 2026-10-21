@@ -92,7 +92,7 @@ export default function CreateContractScreen() {
     try {
       if (editing && resource.data) {
         const current = resource.data;
-        if (current.status !== 'DRAFT') throw new Error('Chỉ có thể sửa hợp đồng bản nháp.');
+        if (current.status !== 'DRAFT' || current.archivedAt) throw new Error('Chỉ có thể sửa hợp đồng bản nháp.');
         const payload: UpdateContractPayload = {};
         if (title !== current.title) payload.title = title;
         if ((partnerId ?? null) !== current.partnerId) payload.partnerId = partnerId ?? null;
@@ -124,7 +124,7 @@ export default function CreateContractScreen() {
     finally { savingRef.current = false; if (mounted.current) setSaving(false); }
   };
   if (editing && !resource.data) return <ContractApiState error={resource.error} retry={resource.retry} fallback={cancelTo} />;
-  if (editing && resource.data?.status !== 'DRAFT') return <ContractApiState error="Chỉ có thể sửa hợp đồng bản nháp." retry={resource.retry} fallback={cancelTo} />;
+  if (editing && (resource.data?.status !== 'DRAFT' || resource.data.archivedAt)) return <ContractApiState error="Chỉ có thể sửa hợp đồng bản nháp." retry={resource.retry} fallback={cancelTo} />;
 
 
   return (

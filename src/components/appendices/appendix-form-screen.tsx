@@ -23,7 +23,7 @@ export function AppendixFormScreen({ contractId, appendixId }: { contractId: str
   }, [contractId, appendixId]));
   if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} />;
   const { contract, appendix } = resource.data;
-  const disabledReason = appendixChangesDisabledReason(contract.status) ?? (appendix && appendix.status !== 'DRAFT' ? 'Chỉ phụ lục bản nháp mới có thể chỉnh sửa.' : undefined);
+  const disabledReason = (appendix?.archivedAt ? 'Hồ sơ đang lưu trữ. Hãy khôi phục trước khi thay đổi.' : appendixChangesDisabledReason(contract.status, contract.archivedAt)) ?? (appendix && appendix.status !== 'DRAFT' ? 'Chỉ phụ lục bản nháp mới có thể chỉnh sửa.' : undefined);
   if (disabledReason) return <Screen header={<BackBar label="Phụ lục hợp đồng" fallback={'/contracts/' + contractId + '/appendix'} />}>
     <Card><Text className="text-xs text-amber-700">{disabledReason}</Text><SecondaryButton label="Quay lại phụ lục" onPress={() => replace('/contracts/' + contractId + '/appendix')} /></Card>
   </Screen>;

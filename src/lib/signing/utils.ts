@@ -1,7 +1,15 @@
+import { lifecycleErrorMessage } from '@/lib/document-lifecycle/error';
 ﻿import { z } from 'zod';
 import { ApiError } from '@/lib/api/api-error';
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import type { SigningAssignment } from './types';
+import { signingDeadlineReason } from '@/lib/document-lifecycle/utils';
+
+export function canRenewSignerInvitation(signer: import('./types').Signer, document: { status: string; archivedAt?: string | null; expiryDate?: string | null }, parent?: { archivedAt?: string | null; expiryDate?: string | null }) {
+  return !signer.userId && ['PENDING', 'OTP_VERIFIED', 'EXPIRED'].includes(signer.status) && signer.invitationDeliveryStatus !== 'NOT_SENT' &&
+    ['PENDING_SIGNATURE', 'PARTIALLY_SIGNED'].includes(document.status) && !document.archivedAt && !parent?.archivedAt &&
+    !signingDeadlineReason(parent?.expiryDate ?? document.expiryDate);
+}
 
 export const signerSchema = z.object({
   fullName: z.string().trim().min(2, 'Họ tên người ký phải có ít nhất 2 ký tự.').max(255, 'Họ tên không được vượt quá 255 ký tự.'),
@@ -31,6 +39,7 @@ export function prioritizeAssignments(items: SigningAssignment[]) {
   return [...items.filter(canSignAsRegistered), ...items.filter(item => !canSignAsRegistered(item))];
 }
 export function signingError(error: unknown) {
+  const lifecycle = lifecycleErrorMessage(error); if (lifecycle) return lifecycle;
   const messages: Record<string, string> = {
     APPENDIX_NOT_FOUND: 'Không tìm thấy phụ lục hoặc bạn không có quyền truy cập.',
     APPENDIX_NOT_EDITABLE: 'Danh sách người ký chỉ có thể thay đổi khi phụ lục còn là bản nháp.',
@@ -57,6 +66,6 @@ export function signingError(error: unknown) {
 }
 export function signerLabel(signer: { status: string; assignmentState?: string }, draft = false) {
   if (signer.status === 'PENDING') return draft || signer.assignmentState === 'CONFIGURED' ? 'Đã cấu hình' : 'Đang chờ ký';
-  return ({ SIGNED: 'Đã ký', OTP_VERIFIED: 'Đã xác thực', DECLINED: 'Từ chối', EXPIRED: 'Hết hạn' } as Record<string, string>)[signer.status] ?? signer.status;
+  return ({ SIGNED: 'Đã ký', OTP_VERIFIED: 'Đã xác thực', DECLINED: 'Từ chối', CANCELLED: 'Đã huỷ', EXPIRED: 'Hết hạn' } as Record<string, string>)[signer.status] ?? signer.status;
 }
 

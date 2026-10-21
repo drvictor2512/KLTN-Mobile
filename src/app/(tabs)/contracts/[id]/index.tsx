@@ -1,3 +1,4 @@
+import { DocumentLifecyclePanel } from '@/components/contracts/document-lifecycle-panel';
 ﻿import { useCallback, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -21,7 +22,7 @@ export default function ContractDetailScreen() {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} />;
   const contract = resource.data;
-  const isDraft = contract.status === 'DRAFT';
+  const isDraft = contract.status === 'DRAFT' && !contract.archivedAt;
 
   const confirmDelete = () => !deleteLock.current && isDraft &&
     Alert.alert('Xoá hợp đồng', `Bạn có chắc muốn xoá ${contract.title}?`, [
@@ -175,6 +176,7 @@ export default function ContractDetailScreen() {
           </Pressable>
         </View>
       </Card>
+      <DocumentLifecyclePanel document={contract} kind="contract" />
       {contract.finalizationStatus !== 'NOT_STARTED' ? <FinalArtifactCard key={contract.id} targetType="contract" documentId={contract.id} documentLabel={'hợp đồng ' + contract.code} finalizationStatus={contract.finalizationStatus} finalizationAttempts={contract.finalizationAttempts} finalizationError={contract.finalizationError} onGenerationSettled={resource.retry} /> : null}
     </Screen>
   );

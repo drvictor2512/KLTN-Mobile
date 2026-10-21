@@ -64,7 +64,7 @@ export function ContractVersionFormScreen({ contractId }: { contractId: string }
     if (submitting.current || picking.current || completedTo.current) return;
     if (!file) { setFileError('Vui lòng chọn một tệp.'); return; }
     const contract = resource.data;
-    if (!contract || contract.status !== 'DRAFT') {
+    if (!contract || contract.archivedAt || contract.status !== 'DRAFT') {
       setError('Chỉ hợp đồng bản nháp mới có thể nhận thêm phiên bản.'); return;
     }
     const initial = contract.versionCount === 0;
@@ -93,7 +93,7 @@ export function ContractVersionFormScreen({ contractId }: { contractId: string }
   if (!resource.data) return <ContractApiState error={resource.error} retry={resource.retry} fallback={'/contracts/' + contractId + '/versions'} />;
   const contract = resource.data;
   const initial = contract.versionCount === 0;
-  const isDraft = contract.status === 'DRAFT';
+  const isDraft = contract.status === 'DRAFT' && !contract.archivedAt;
   const cancelTo = '/contracts/' + contractId + (initial && isDraft ? '' : '/versions');
   const leave = () => { if (!submitting.current && !picking.current) replace(cancelTo); };
   const uploadLabel = progress === undefined ? 'Đang tải lên...' : progress < 100 ? 'Đang tải lên ' + progress + '%' : 'Đang xử lý tài liệu...';

@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { onDocumentChange } from '@/lib/document-lifecycle/events';
 ﻿import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useRef } from 'react';
@@ -44,6 +46,7 @@ export function useSigningResource<T>(load: (signal: AbortSignal) => Promise<T>)
     setLoading(false);
   }, []);
   const retry = useCallback(() => { void refresh(); }, [refresh]);
+  useEffect(() => onDocumentChange(retry), [retry]);
   return { data, error, loading, retry, refresh, updateData };
 }
 

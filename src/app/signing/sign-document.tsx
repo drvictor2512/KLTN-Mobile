@@ -1,3 +1,4 @@
+import { DeclineSigningButton } from '@/components/contracts/lifecycle-action';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
@@ -7,7 +8,7 @@ import { GuestShell } from '@/components/contracthub/guest-shell';
 import { PrimaryButton, SecondaryButton } from '@/components/contracthub/ui';
 import { SigningDocumentViewer } from '@/components/signing/document-viewer';
 import { SigningConfirmation } from '@/components/signing/confirmation-dialog';
-import { requestGuestOtp, signAsGuest, validGuestAuthorization } from '@/lib/signing/guest-api';
+import { requestGuestOtp, signAsGuest, declineAsGuest, validGuestAuthorization } from '@/lib/signing/guest-api';
 import { guestSigningError } from '@/lib/signing/guest-error';
 import { useGuestSigning } from '@/lib/signing/guest-session';
 import { useExpiry } from '@/lib/signing/use-expiry';
@@ -87,6 +88,15 @@ export default function SignDocumentScreen() {
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed, disabled }} disabled={disabled} onPress={() => setAgreed(value => !value)} className="flex-row items-start gap-2.5"><View className={`mt-0.5 h-4 w-4 items-center justify-center rounded border ${agreed ? 'border-blue-600 bg-blue-600' : 'border-slate-300 bg-white'}`}>{agreed ? <Check size={12} color="#fff" /> : null}</View><Text className="flex-1 text-xs font-medium leading-snug text-slate-700">Tôi đồng ý gắn chữ ký này với đúng tài liệu của phiên OTP và ghi nhận bằng chứng xác thực kỹ thuật.</Text></Pressable>
     {error && !confirmOpen ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
     <PrimaryButton icon={FileSignature} label={busy ? 'Đang xử lý...' : 'Kiểm tra và ký'} disabled={disabled} onPress={review} />
+    <DeclineSigningButton documentLabel={document.code} disabled={busy || expiry.expired} onBusyChange={setBusy} onDecline={async reason => {
+      if (lock.current || !validGuestAuthorization(authorization)) throw new Error('Phiên ký đã hết hạn. Vui lòng xác minh lại OTP.');
+      lock.current = true;
+      try {
+        const result = await declineAsGuest(authorization, reason);
+        if (result.id !== authorization.signerId || result.status !== 'DECLINED') throw new Error('Kết quả không thuộc lượt ký này.');
+        if (mounted.current) { session.complete(result); setSignature(undefined); router.replace('/signing/success'); }
+      } finally { lock.current = false; if (mounted.current) setBusy(false); }
+    }} />
     <SecondaryButton label="Dùng lời mời khác" onPress={() => { if (!lock.current) setLeaveOpen(true); }} />
     <SecondaryButton label="Phiên sắp hết hạn? Xác minh lại OTP" onPress={() => void recover()} />
     {confirmOpen ? <SigningConfirmation title="Xác nhận chữ ký của bạn" error={error} busy={busy} disabled={expiry.expired || !ready} onClose={() => { if (!lock.current) setConfirmOpen(false); }} onConfirm={() => void sign()}><Text className="text-xs text-slate-600">{document.code} · {document.title}</Text><Text className="text-xs text-slate-600">Ảnh chữ ký: {signature?.name}. Không thể thực hiện lại thao tác này cho cùng lượt ký.</Text></SigningConfirmation> : null}

@@ -1,3 +1,4 @@
+import { DeclineSigningButton } from '@/components/contracts/lifecycle-action';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -9,7 +10,7 @@ import { MainHeader } from '@/components/contracthub/headers';
 import { Card, EmptyState, PrimaryButton, Screen, SecondaryButton } from '@/components/contracthub/ui';
 import { RegisteredSignDialog } from '@/components/signing/registered-sign-dialog';
 import { SigningDocumentViewer } from '@/components/signing/document-viewer';
-import { listMyAssignments, getMySummary } from '@/lib/signing/api';
+import { listMyAssignments, getMySummary, declineAsRegistered } from '@/lib/signing/api';
 import { canSignAsRegistered, prioritizeAssignments, signerLabel, signingError } from '@/lib/signing/utils';
 import { useSigningResource } from '@/lib/signing/use-signing-resource';
 import type { SigningAssignment } from '@/lib/signing/types';
@@ -33,12 +34,13 @@ export default function ToSignScreen() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<SigningAssignment>();
   const [opening, setOpening] = useState(false);
+  const [declining, setDeclining] = useState(false);
   const openLock = useRef(false);
   const focused = useRef(false);
   useFocusEffect(useCallback(() => {
     focused.current = true;
     setSelected(undefined);
-    setOpening(false);
+    setOpening(false); setDeclining(false);
     return () => { focused.current = false; };
   }, []));
   const resource = useSigningResource(useCallback(async (signal: AbortSignal) => {
@@ -49,7 +51,7 @@ export default function ToSignScreen() {
   }, [page]));
   const data = resource.data;
   const openSigning = async (assignment: SigningAssignment) => {
-    if (openLock.current) return;
+    if (openLock.current || declining) return;
     openLock.current = true; setOpening(true); setSelected(undefined);
     try {
       // Re-read the assignment before opening the document: a previously signed
@@ -93,9 +95,10 @@ export default function ToSignScreen() {
       </View>)}
     </View>
     <SecondaryButton label="Làm mới danh sách" icon={RefreshCw} onPress={resource.retry} />
-    {resource.loading ? <ActivityIndicator color="#0052cc" /> : resource.error ? <Card className="gap-3">
+    {resource.loading && !data ? <ActivityIndicator color="#0052cc" /> : resource.error && !data ? <Card className="gap-3">
       <Text className="text-xs text-rose-600">{resource.error}</Text><SecondaryButton label="Thử lại" onPress={resource.retry} />
     </Card> : <>
+      {resource.error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{resource.error}</Text> : null}
       {data?.summaryError ? <Text className="text-xs text-rose-600">{data.summaryError}</Text> : null}
       {!data?.list.data.length ? <EmptyState icon={FileCheck} title="Không có tài liệu cần ký" description="Hiện chưa có lượt ký nào được giao cho tài khoản của bạn." /> : prioritizeAssignments(data.list.data).map(signer => <Card key={signer.id} className="gap-3">
         <Text className="text-[11px] font-semibold text-brand">{signer.document?.code ?? 'Tài liệu'}</Text>
@@ -105,9 +108,19 @@ export default function ToSignScreen() {
           <Text className="text-[11px] text-slate-500">{signer.document.type === 'CONTRACT' ? 'Phiên bản ' + (signer.document.versionNumber ?? '—') : 'Phụ lục · Hợp đồng ' + signer.document.contractCode}</Text>
           <Text selectable className="font-mono text-[11px] text-slate-600">{signer.document.fileHash}</Text>
         </View> : null}
-        {canSignAsRegistered(signer) ? <PrimaryButton label={signer.appendixId ? 'Ký phụ lục' : 'Ký hợp đồng'} icon={PenLine} disabled={opening || resource.loading} onPress={() => void openSigning(signer)} /> : <Text className="text-xs text-slate-500">{signer.canSignReason ?? (signer.assignmentState === 'CONFIGURED' ? 'Tài liệu chưa được mở để ký.' : '')}</Text>}
+        {canSignAsRegistered(signer) ? <PrimaryButton label={signer.appendixId ? 'Ký phụ lục' : 'Ký hợp đồng'} icon={PenLine} disabled={opening || declining || resource.loading} onPress={() => void openSigning(signer)} /> : <Text className="text-xs text-slate-500">{signer.canSignReason ?? (signer.assignmentState === 'CONFIGURED' ? 'Tài liệu chưa được mở để ký.' : '')}</Text>}
+        {canSignAsRegistered(signer) ? <DeclineSigningButton documentLabel={signer.document?.code ?? 'tài liệu'} disabled={opening || declining} onBusyChange={setDeclining} onDecline={async reason => {
+          try {
+            const result = await declineAsRegistered(signer.id, reason);
+            if (result.id !== signer.id || result.status !== 'DECLINED') throw new Error('Trạng thái lượt ký vừa thay đổi. Hãy tải lại danh sách.');
+            if (!focused.current) return;
+            setSelected(undefined); Toast.show({ type: 'success', text1: 'Đã từ chối ký. Yêu cầu ký đã kết thúc.' });
+            await resource.refresh();
+          } finally { if (focused.current) setDeclining(false); }
+        }} /> : null}
+        {signer.closureReason || signer.declineReason ? <Text className="text-xs text-slate-600">Lý do kết thúc: {signer.closureReason ?? signer.declineReason}</Text> : null}
         {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
-        {signer.status === 'SIGNED' && signer.document ? <SignedDocument signer={signer} /> : null}
+        {signer.canViewDocument && signer.document ? <SignedDocument signer={signer} /> : null}
       </Card>)}
       {data && data.list.totalPages > 1 ? <View className="flex-row items-center justify-between gap-2">
         <PrimaryButton label="Trang trước" disabled={page <= 1} onPress={() => setPage(page - 1)} />
