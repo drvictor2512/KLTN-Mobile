@@ -36,6 +36,11 @@ export function getAuditLogPresentation(log: AuditLog): AuditLogPresentation {
   const code = text(metadata, 'code');
 
   switch (log.action) {
+    case 'QR_ISSUED': return { title: 'Đã phát hành QR công khai', description: 'Mã xác minh công khai đã được tạo.' };
+    case 'QR_ROTATED': return { title: 'Đã đổi mã QR', description: 'Mã mới thay thế và vô hiệu các liên kết công khai cũ.' };
+    case 'QR_REVOKED': return { title: 'Đã thu hồi QR công khai', description: 'Liên kết xác minh công khai đã ngừng hoạt động. Tài liệu và bằng chứng được giữ nguyên.' };
+    case 'QR_LEGACY_UPGRADED': return { title: 'Đã cập nhật mã QR cũ', description: 'Mã QR ổn định đã sẵn sàng; liên kết cũ được giữ cho đến khi đổi mã hoặc thu hồi.' };
+    case 'GUEST_FINAL_DOCUMENT_EMAIL_QUEUED': return { title: 'Đã xếp hàng email nhận PDF cuối', description: 'Liên kết nhận PDF đã được xếp hàng gửi cho người ký khách. Đây chưa phải xác nhận email đã gửi.' };
     case 'SIGNING_REMINDER_QUEUED':
       return { title: 'Đã xếp hàng nhắc ký', description: 'Hệ thống đã lưu lời nhắc cho một người còn chờ ký. Đây chưa phải xác nhận email đã gửi hoặc người nhận đã đọc.' };
     case 'SIGNING_DECLINED':

@@ -3,6 +3,7 @@ import { Image, Pressable, Text, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { CircleCheck, FileX2, X } from 'lucide-react-native';
 import { GuestShell } from '@/components/contracthub/guest-shell';
+import { navigate } from '@/lib/navigate';
 import { SecondaryButton } from '@/components/contracthub/ui';
 import { useGuestSigning } from '@/lib/signing/guest-session';
 
@@ -24,6 +25,7 @@ export default function SigningSuccessScreen() {
       <View className="w-full gap-2.5 rounded-xl border border-slate-200/70 bg-[#f8fafc] p-3"><Text className="text-xs font-semibold text-slate-800">{result.appendixId ? 'Phụ lục' : 'Hợp đồng'}</Text><Text selectable className="font-mono text-[11px] text-slate-700">{result.appendixId ?? result.contractId}</Text><Text className="text-xs text-slate-700">{declined ? 'Thời điểm từ chối' : 'Thời điểm ký'}: {(declined ? result.declinedAt : result.signedAt) ? new Date((declined ? result.declinedAt : result.signedAt)!).toLocaleString('vi-VN') : '—'}</Text></View>
       {declined && result.declineReason ? <Text className="text-xs text-slate-600">Lý do: {result.declineReason}</Text> : null}
       {result.signatureImageUrl ? <View className="w-full gap-2"><SecondaryButton label={preview ? 'Ẩn ảnh chữ ký' : 'Xem ảnh chữ ký'} onPress={() => { setPreview(value => !value); setImageError(false); }} />{preview ? <Image source={{ uri: result.signatureImageUrl }} resizeMode="contain" style={{ width: '100%', height: 160 }} onError={() => setImageError(true)} /> : null}{imageError ? <Text className="text-xs text-rose-600">Không thể tải ảnh chữ ký. Vui lòng thử lại.</Text> : null}</View> : null}
+      {!declined ? <SecondaryButton label="Nhận PDF cuối từ liên kết trong email" onPress={() => navigate('/guest-documents')} /> : null}
       <SecondaryButton label="Dùng lời mời khác" onPress={() => { session.clear(); router.replace('/signing/enter-code'); }} />
     </View>
   </GuestShell>;

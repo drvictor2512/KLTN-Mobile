@@ -49,6 +49,7 @@ export default function VerificationEntryScreen() {
       <Field label="Mã hoặc liên kết xác minh" value={value} onChangeText={setValue} readOnly={readingImage} autoCapitalize="none" autoCorrect={false} placeholder="Dán liên kết QR..." />
       {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
       <PrimaryButton icon={ShieldCheck} label="Xác minh tài liệu" disabled={readingImage} onPress={() => { if (imageLock.current) return; try { const code = readVerificationCode(value); setError(''); navigate(verificationRoute(code)); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Mã xác minh không hợp lệ.'); } }} />
+      <SecondaryButton label="Nhận PDF ký cuối dành cho khách" onPress={() => navigate('/guest-documents')} />
       <SecondaryButton label="Đăng nhập" onPress={() => navigate('/login')} />
     </Card>
     {scanning ? <VerificationQrScanner onClose={() => setScanning(false)} onCode={code => { setValue(code); setError(''); setScanning(false); navigate(verificationRoute(code)); }} /> : null}

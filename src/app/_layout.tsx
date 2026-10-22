@@ -23,6 +23,7 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="notifications" options={{ headerShown: false }} />
               <Stack.Screen name="signing" options={{ headerShown: false }} />
+              <Stack.Screen name="guest-documents" options={{ headerShown: false }} />
               <Stack.Screen name="verify" options={{ headerShown: false }} />
               <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
               <Stack.Screen name="reset-password" options={{ headerShown: false }} />

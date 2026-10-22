@@ -1,13 +1,15 @@
 import { ApiError } from '@/lib/api/api-error';
 import type { AppNotification, NotificationList, ReminderItem } from './types';
 import type { NotificationReadEvent } from './events';
-
 export function notificationActionPath(path: string | null): string | null {
   if (path === '/app/signing') return '/to-sign';
   const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
-  const match = new RegExp(`^/app/contracts/(${uuid})(?:/appendices/(${uuid}))?$`, 'i').exec(path ?? '');
-  return match ? `/contracts/${match[1]}${match[2] ? '/appendices/' + match[2] : ''}` : null;
+  const receipt = new RegExp('^/guest-documents#delivery=(' + uuid + ')$', 'i').exec(path ?? '');
+  if (receipt) return '/guest-documents?delivery=' + receipt[1];
+  const match = new RegExp('^/app/contracts/(' + uuid + ')(?:/appendices/(' + uuid + '))?$', 'i').exec(path ?? '');
+  return match ? '/contracts/' + match[1] + (match[2] ? '/appendices/' + match[2] : '') : null;
 }
+
 export function emailStatusLabel(status: AppNotification['status']): string {
   return { PENDING: 'Email đang chờ gửi / thử lại', SENT: 'Nhà cung cấp đã tiếp nhận email', FAILED: 'Email gửi thất bại', CANCELLED: 'Đã bỏ lời nhắc không còn phù hợp' }[status];
 }

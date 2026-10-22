@@ -1,3 +1,4 @@
+import { ApiError } from '@/lib/api/api-error';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -56,7 +57,13 @@ function PublicVerificationView({ code }: { code: string }) {
       if (controller.signal.aborted) return;
       if (result.targetType !== stored.targetType || result.contractCode !== stored.contractCode || result.documentCode !== stored.documentCode || result.fileHash !== stored.fileHash || result.versionNumber !== stored.versionNumber) throw new Error('Tài liệu công khai vừa thay đổi. Vui lòng tải lại trang xác minh.');
       setUploaded(result);
-    } catch (cause) { if (!controller.signal.aborted) setError(qrError(cause).message); }
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        if (cause instanceof ApiError && ['PUBLIC_VERIFICATION_NOT_FOUND', 'PUBLIC_VERIFICATION_ANCHOR_NOT_FOUND'].includes(cause.code ?? '')) {
+          setStored(undefined); setUploaded(undefined); setFile(undefined); setLoadError(qrError(cause));
+        } else setError(qrError(cause, stored.targetType === 'FINAL_ARTIFACT').message);
+      }
+    }
     finally { if (active.current === controller && !controller.signal.aborted) { lock.current = false; setBusy(false); } }
   };
   const result = uploaded ?? stored;

@@ -1,3 +1,4 @@
+import { GuestDocumentDelivery } from './guest-document-delivery';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -92,6 +93,7 @@ export function FinalArtifactCard({ targetType, documentId, documentLabel, final
       <SecondaryButton label={busy === 'pick' ? 'Đang chọn...' : file?.name ?? 'Chọn PDF cuối để đối chiếu'} icon={Upload} disabled={Boolean(busy)} onPress={() => void pick()} />
       {file ? <SecondaryButton label="Bỏ file đã chọn" disabled={Boolean(busy)} onPress={() => { if (!lock.current) { setFile(undefined); setResult(undefined); } }} /> : null}
       <PrimaryButton label={busy === 'file' ? 'Đang xác minh...' : 'Xác minh file PDF cuối'} icon={ShieldCheck} disabled={Boolean(busy) || !file} onPress={() => void verify(true)} />
+      <GuestDocumentDelivery key={'delivery-' + artifact.id} artifactId={artifact.id} />
       <PublicVerificationPanel key={artifact.id} type="FINAL_ARTIFACT" documentId={artifact.id} documentLabel={'PDF ký cuối của ' + documentLabel} />
     </> : <>
       <Text className={`text-xs font-semibold ${finalizationStatus === 'FAILED' ? 'text-rose-600' : 'text-brand'}`}>{finalizationStatus === 'FAILED' ? 'Tạo PDF cuối thất bại' : 'PDF cuối đang được tạo'}</Text>

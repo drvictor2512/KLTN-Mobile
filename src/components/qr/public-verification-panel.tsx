@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Platform, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Share, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import QRCode from '@/lib/qr/encoder';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -8,46 +8,79 @@ import * as Sharing from 'expo-sharing';
 import { QrCode } from 'lucide-react-native';
 import { Card, PrimaryButton, SecondaryButton } from '@/components/contracthub/ui';
 import { SigningConfirmation } from '@/components/signing/confirmation-dialog';
-import { issueAppendixVerification, issueContractVersionVerification, issueFinalArtifactVerification } from '@/lib/qr/api';
+import { issueAppendixVerification, issueContractVersionVerification, issueFinalArtifactVerification, getQrPublication, changeQrPublication } from '@/lib/qr/api';
 import { publicVerificationUrl, qrError, verificationRoute } from '@/lib/qr/utils';
-import type { IssuedVerification } from '@/lib/qr/types';
+import type { IssuedVerification, QrPublication } from '@/lib/qr/types';
 import { navigate } from '@/lib/navigate';
 
 export function PublicVerificationPanel({ type, documentId, documentLabel }: { type: IssuedVerification['targetType']; documentId: string; documentLabel: string }) {
-  const [issued, setIssued] = useState<IssuedVerification>();
-  const [open, setOpen] = useState(false);
+  const [publication, setPublication] = useState<QrPublication>();
+  const [action, setAction] = useState<'issue' | 'rotate' | 'revoke'>();
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
   const lock = useRef(false);
   const active = useRef<AbortController | null>(null);
   useFocusEffect(useCallback(() => {
-    const controller = new AbortController(); active.current = controller; lock.current = false; setBusy(false);
+    const controller = new AbortController(); active.current = controller; lock.current = false;
+    setBusy(false); setLoading(true); setPublication(undefined); setAction(undefined); setError('');
+    void getQrPublication(type, documentId, controller.signal).then(result => { if (!controller.signal.aborted) setPublication(result); })
+      .catch(cause => { if (!controller.signal.aborted) setError(qrError(cause).message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, []));
-  const issue = async () => {
+  }, [type, documentId, revision]));
+  const confirm = async () => {
     const controller = active.current;
-    if (lock.current || !controller || controller.signal.aborted) return;
+    if (lock.current || !controller || controller.signal.aborted || !action || !publication) return;
     lock.current = true; setBusy(true); setError('');
     try {
-      const result = type === 'CONTRACT_VERSION' ? await issueContractVersionVerification(documentId, controller.signal) : type === 'FINAL_ARTIFACT' ? await issueFinalArtifactVerification(documentId, controller.signal) : await issueAppendixVerification(documentId, controller.signal);
+      let result: QrPublication;
+      if (action === 'issue') {
+        const issued = type === 'CONTRACT_VERSION' ? await issueContractVersionVerification(documentId, controller.signal) : type === 'FINAL_ARTIFACT' ? await issueFinalArtifactVerification(documentId, controller.signal) : await issueAppendixVerification(documentId, controller.signal);
+        if (issued.targetType !== type) throw new Error('Mã QR không thuộc tài liệu đang xem.');
+        // Retrieve authoritative publication state, including any still-active legacy link.
+        result = await getQrPublication(type, documentId, controller.signal);
+      } else {
+        if (!publication.revision) throw new Error('Hãy tải lại trạng thái QR trước.');
+        result = await changeQrPublication(type, documentId, action, publication.revision, controller.signal);
+      }
       if (controller.signal.aborted) return;
-      if (result.targetType !== type || !result.verificationCode?.trim()) throw new Error('Mã xác minh trả về không hợp lệ.');
-      setIssued(result); setOpen(false);
-    } catch (cause) { if (!controller.signal.aborted) setError(qrError(cause).message); }
-    finally { if (active.current === controller && !controller.signal.aborted) { lock.current = false; setBusy(false); } }
+      setPublication(result); setAction(undefined);
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      setError(qrError(cause).message); setAction(undefined); setPublication(undefined);
+      try { const result = await getQrPublication(type, documentId, controller.signal); if (!controller.signal.aborted) setPublication(result); }
+      catch { /* Keep the code hidden until a successful state reload. */ }
+    } finally { if (active.current === controller && !controller.signal.aborted) { lock.current = false; setBusy(false); } }
   };
+  const issued: IssuedVerification | undefined = publication?.status === 'ACTIVE' && publication.verificationCode && publication.verificationPath && publication.issuedAt && publication.revision
+    ? { targetType: type, verificationCode: publication.verificationCode, verificationPath: publication.verificationPath, issuedAt: publication.issuedAt, revision: publication.revision } : undefined;
+  const choose = (next: 'issue' | 'rotate' | 'revoke') => { if (!lock.current) { setError(''); setAction(next); } };
   return <View className="gap-4"><Card className="gap-3">
     <Text className="text-sm font-bold text-slate-900">Xác minh công khai bằng QR</Text>
-    <Text className="text-xs text-slate-500">Phát hành đường dẫn để người nhận tự kiểm tra {documentLabel} mà không cần tài khoản ContractHub.</Text>
-    <Text className="text-xs text-slate-600">Tài liệu phải thuộc tài khoản hiện tại và có anchor đã xác nhận. Hệ thống kiểm tra lại khi phát hành.</Text>
-    <PrimaryButton icon={QrCode} label={issued ? 'Thay mã QR' : 'Phát hành mã QR'} disabled={busy} onPress={() => { if (!lock.current) { setError(''); setOpen(true); } }} />
+    <Text className="text-xs text-slate-500">QR cho {documentLabel} chỉ cho phép xác minh công khai; không cấp quyền tải tài liệu riêng tư.</Text>
+    <Text className="text-xs text-slate-500">Mã giữ nguyên khi mở lại. Tài liệu cần có anchor đã xác nhận khi phát hành hoặc đổi mã.</Text>
+    {loading ? <ActivityIndicator color="#0052cc" /> : null}
+    {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
+    <SecondaryButton label="Tải lại trạng thái QR" disabled={busy || loading} onPress={() => { if (!lock.current) setRevision(value => value + 1); }} />
+    {publication ? <>
+      <Text className="text-xs font-semibold text-slate-700">{publication.status === 'ACTIVE' ? 'Đang công khai' : publication.status === 'REVOKED' ? 'Đã thu hồi' : 'Chưa phát hành'}{publication.revision ? ' · Revision ' + publication.revision : ''}</Text>
+      {publication.revokedAt ? <Text className="text-xs text-slate-500">Thu hồi lúc {new Date(publication.revokedAt).toLocaleString('vi-VN')}</Text> : null}
+      {publication.legacyLinkActive ? <Text className="text-xs text-amber-700">Liên kết cũ vẫn có hiệu lực. Đổi mã hoặc thu hồi sẽ vô hiệu cả liên kết cũ.</Text> : null}
+      {publication.status === 'NOT_ISSUED' || (publication.status === 'ACTIVE' && !publication.verificationCode) ? <PrimaryButton icon={QrCode} label={publication.legacyLinkActive ? 'Lấy mã QR để hiển thị' : 'Phát hành mã QR'} disabled={busy || loading} onPress={() => choose('issue')} /> : null}
+      {publication.revision ? <PrimaryButton label={publication.status === 'REVOKED' ? 'Phát hành mã QR mới' : 'Đổi mã QR'} disabled={busy || loading} onPress={() => choose('rotate')} /> : null}
+      {publication.status === 'ACTIVE' ? <SecondaryButton label="Thu hồi QR công khai" disabled={busy || loading} onPress={() => choose('revoke')} /> : null}
+    </> : null}
   </Card>
-    {issued ? <IssuedQr key={issued.verificationCode} result={issued} /> : null}
-    {open ? <SigningConfirmation title={issued ? 'Thay mã QR hiện tại?' : 'Phát hành mã QR công khai?'} busy={busy} error={error} onClose={() => { if (!lock.current) setOpen(false); }} onConfirm={() => void issue()}>
-      <Text className="text-xs text-slate-600">Phát hành mã cho {documentLabel}.</Text><Text className="text-xs text-amber-700">Mỗi lần phát hành đều tạo mã mới. QR hoặc liên kết đã in, tải xuống hay chia sẻ trước đó sẽ mất hiệu lực.</Text>
+    {issued && !busy && !loading ? <IssuedQr key={issued.verificationCode + ':' + issued.revision} result={issued} /> : null}
+    {action ? <SigningConfirmation title={action === 'revoke' ? 'Thu hồi QR công khai?' : action === 'rotate' ? 'Phát hành mã QR thay thế?' : 'Phát hành mã QR công khai?'} busy={busy} error={error} onClose={() => { if (!lock.current) setAction(undefined); }} onConfirm={() => void confirm()}>
+      <Text className="text-xs text-slate-600">{documentLabel}</Text>
+      <Text className="text-xs text-amber-700">{action === 'revoke' ? 'Tất cả QR và liên kết công khai hiện tại sẽ ngừng hoạt động. Tài liệu, chữ ký, bằng chứng blockchain và quyền nhận PDF cuối của khách được giữ nguyên.' : action === 'rotate' ? 'Mã mới sẽ vô hiệu mọi QR và liên kết cũ. Chỉ xác nhận khi bạn muốn thay thế mã đang sử dụng.' : 'Hệ thống lấy hoặc tạo mã ổn định. Thao tác này không đổi mã đã phát hành và không vô hiệu liên kết cũ.'}</Text>
     </SigningConfirmation> : null}
   </View>;
 }
+
 function IssuedQr({ result }: { result: IssuedVerification }) {
   const svg = useRef<Svg | null>(null);
   const [message, setMessage] = useState('');

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const deliverySchema = z.enum(['PENDING', 'SENT', 'FAILED', 'CANCELLED']);
 export const notificationSchema = z.object({
-  id: z.string().uuid(), type: z.enum(['SIGNING_REMINDER', 'SIGNING_COMPLETED', 'DOCUMENT_EXPIRED']),
+  id: z.string().uuid(), type: z.enum(['SIGNING_REMINDER', 'SIGNING_COMPLETED', 'DOCUMENT_EXPIRED', 'GUEST_DOCUMENT_READY']),
   title: z.string(), body: z.string(), actionPath: z.string().nullable(), status: deliverySchema,
   readAt: z.string().datetime().nullable(), createdAt: z.string().datetime(), sentAt: z.string().datetime().nullable(),
 });
