@@ -5,22 +5,23 @@ type LogoProps = {
   size?: 'sm' | 'md' | 'lg';
   className?: string;
   dark?: boolean;
+  compact?: boolean;
 };
 
 const boxSize = { sm: 'h-8 w-8 rounded-lg', md: 'h-9 w-9 rounded-xl', lg: 'h-10 w-10 rounded-xl' };
 const iconSize = { sm: 16, md: 20, lg: 20 };
 
-export function Logo({ size = 'md', dark = false, className = '' }: LogoProps) {
+export function Logo({ size = 'md', dark = false, compact = false, className = '' }: LogoProps) {
   return (
-    <View className={`flex-row items-center gap-2.5 ${className}`}>
-      <View className={`items-center justify-center bg-brand shadow-sm ${boxSize[size]}`}>
+    <View style={compact ? { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 } : undefined} className={`flex-row items-center gap-2.5 ${className}`}>
+      <View style={compact ? { flexShrink: 0 } : undefined} className={`items-center justify-center bg-brand shadow-sm ${boxSize[size]}`}>
         <FileText size={iconSize[size]} color="#fff" strokeWidth={2.2} />
       </View>
-      <View>
-        <Text className={`font-bold leading-tight ${dark ? 'text-white' : 'text-slate-900'} ${size === 'lg' ? 'text-[17px]' : 'text-sm'}`}>
+      <View style={compact ? { flexShrink: 1, minWidth: 0 } : undefined}>
+        <Text numberOfLines={compact ? 1 : undefined} ellipsizeMode="tail" className={`font-bold leading-tight ${dark ? 'text-white' : 'text-slate-900'} ${size === 'lg' ? 'text-[17px]' : 'text-sm'}`}>
           ContractHub
         </Text>
-        <Text className={`text-[10px] font-medium ${dark ? 'text-blue-200/70' : 'text-slate-500'}`}>
+        <Text numberOfLines={compact ? 1 : undefined} ellipsizeMode="tail" className={`text-[10px] font-medium ${dark ? 'text-blue-200/70' : 'text-slate-500'}`}>
           Hợp đồng điện tử
         </Text>
       </View>
