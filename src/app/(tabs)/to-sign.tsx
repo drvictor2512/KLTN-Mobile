@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useRef } from 'react';
-import { FileCheck, FileText, Info, PenLine, RefreshCw } from 'lucide-react-native';
+import { FileCheck, FileText, Info, PenLine, RefreshCw, ShieldCheck } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 
 import { MainHeader } from '@/components/contracthub/headers';
@@ -14,6 +14,7 @@ import { listMyAssignments, getMySummary, declineAsRegistered } from '@/lib/sign
 import { canSignAsRegistered, prioritizeAssignments, signerLabel, signingError } from '@/lib/signing/utils';
 import { useSigningResource } from '@/lib/signing/use-signing-resource';
 import type { SigningAssignment } from '@/lib/signing/types';
+import { navigate } from '@/lib/navigate';
 
 const metrics = [
   { label: 'Tổng', unit: 'lượt ký', icon: FileText, key: 'total' },
@@ -121,6 +122,7 @@ export default function ToSignScreen() {
         {signer.closureReason || signer.declineReason ? <Text className="text-xs text-slate-600">Lý do kết thúc: {signer.closureReason ?? signer.declineReason}</Text> : null}
         {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
         {signer.canViewDocument && signer.document ? <SignedDocument signer={signer} /> : null}
+        {signer.status === 'SIGNED' && signer.document ? <SecondaryButton label="Xác thực tài liệu" icon={ShieldCheck} onPress={() => navigate('/verify')} /> : null}
       </Card>)}
       {data && data.list.totalPages > 1 ? <View className="flex-row items-center justify-between gap-2">
         <PrimaryButton label="Trang trước" disabled={page <= 1} onPress={() => setPage(page - 1)} />

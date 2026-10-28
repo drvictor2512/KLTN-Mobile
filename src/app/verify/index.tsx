@@ -9,8 +9,10 @@ import { readVerificationCode, verificationRoute } from '@/lib/qr/utils';
 import { navigate } from '@/lib/navigate';
 import { PublicVerificationHeader } from '@/components/contracthub/public-verification-header';
 import { readVerificationQrImage } from '@/lib/qr/read-image';
+import { useAuth } from '@/lib/auth/auth-context';
 
 export default function VerificationEntryScreen() {
+  const { status } = useAuth();
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -49,7 +51,7 @@ export default function VerificationEntryScreen() {
       {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
       <PrimaryButton icon={ShieldCheck} label="Xác minh tài liệu" disabled={readingImage} onPress={() => { if (imageLock.current) return; try { const code = readVerificationCode(value); setError(''); navigate(verificationRoute(code)); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Mã xác minh không hợp lệ.'); } }} />
       <SecondaryButton label="Nhận PDF ký cuối dành cho khách" onPress={() => navigate('/guest-documents')} />
-      <SecondaryButton label="Đăng nhập" onPress={() => navigate('/login')} />
+      {status === 'authenticated' ? <SecondaryButton label="Quay lại tài liệu cần ký" onPress={() => navigate('/to-sign')} /> : status === 'unauthenticated' ? <SecondaryButton label="Đăng nhập" onPress={() => navigate('/login')} /> : null}
     </Card>
     {scanning ? <VerificationQrScanner onClose={() => setScanning(false)} onCode={code => { setValue(code); setError(''); setScanning(false); navigate(verificationRoute(code)); }} /> : null}
   </Screen>;
