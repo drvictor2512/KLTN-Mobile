@@ -216,12 +216,6 @@ export default function DashboardScreen() {
           </Pressable>
         </View>
       </View>
-      {user?.role === 'ADMIN' ? <View className={`${cardClass} gap-3 p-4`}>
-        <Text className="text-xs font-bold text-slate-900">Quản trị</Text>
-        <Pressable onPress={() => navigate('/admin/users')} className="flex-row items-center justify-between rounded-xl border border-slate-100 p-3 active:bg-blue-50/30">
-          <View className="flex-1 flex-row items-center gap-3"><IconTile icon={ShieldCheck} size="sm" /><View className="flex-1"><Text className="text-xs font-semibold text-slate-800">Quản lý người dùng</Text><Text className="text-[10.5px] text-slate-400">Xem tài khoản và cập nhật quyền quản trị.</Text></View></View><ChevronRight size={16} color="#94a3b8" />
-        </Pressable>
-      </View> : null}
     </Screen>
   );
 }

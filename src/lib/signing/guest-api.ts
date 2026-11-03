@@ -30,7 +30,8 @@ export function validGuestAuthorization(value: unknown): value is GuestSigningAu
     typeof a.document.code === 'string' && typeof a.document.title === 'string' && typeof a.document.fileHash === 'string';
 }
 export async function requestGuestOtp(value: string) {
-  return (await unauthenticatedApiClient.post<OtpChallenge>('/guest-signing/otp/request', { invitationToken: invitationToken(value) })).data;
+  const { data } = await unauthenticatedApiClient.post<OtpChallenge>('/guest-signing/otp/request', { invitationToken: invitationToken(value) });
+  return { expiresAt: data.expiresAt };
 }
 export async function verifyGuestOtp(value: string, code: string) {
   const otp = code.trim();

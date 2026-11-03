@@ -29,7 +29,7 @@ export interface Invitation {
   invitationDeliveryStatus: Signer['invitationDeliveryStatus'];
 }
 export interface CreateSignerResponse extends Partial<Invitation> { signer: Signer }
-export interface OtpChallenge { expiresAt: string; developmentOtp?: string }
+export interface OtpChallenge { expiresAt: string }
 export interface GuestSigningAuthorization {
   guestSigningToken: string; expiresAt: string; signerId: string;
   contractId: string; appendixId: string | null; document: SigningDocument;

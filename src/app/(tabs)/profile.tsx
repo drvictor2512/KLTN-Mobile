@@ -28,7 +28,7 @@ import { changePassword, logout as logoutRequest } from '@/lib/auth/auth-api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { getAuthErrorMessage } from '@/lib/auth/auth-error-message';
 import { getInitials, getRoleLabel } from '@/lib/auth/user-display';
-import { goBack, navigate, replace } from '@/lib/navigate';
+import { goBack, replace } from '@/lib/navigate';
 import { updateCurrentUser } from '@/lib/profile/api';
 import { prepareProfileUpdate, type ProfileFieldErrors } from '@/lib/profile/schema';
 import { changePasswordSchema, type ChangePasswordFormValues } from '@/lib/auth/schemas';
@@ -504,12 +504,6 @@ export default function ProfileScreen() {
       </Card>
 
       {/* Logout */}
-      {user?.role === 'ADMIN' ? <Card className="gap-3">
-        <Text className="text-sm font-semibold text-slate-900">Quản trị</Text>
-        <Pressable onPress={() => navigate('/admin/users')} className="flex-row items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 p-3">
-          <ShieldCheck size={17} color="#0052cc" /><Text className="text-xs font-semibold text-brand">Quản lý người dùng</Text>
-        </Pressable>
-      </Card> : null}
       <View className="rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm">
         <Pressable
           onPress={confirmLogout}
