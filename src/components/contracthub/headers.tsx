@@ -42,7 +42,7 @@ export function MainHeader({
           <Pressable
             onPress={() => navigate('/profile')}
             className="flex-row items-center gap-1.5 border-l border-slate-200 pl-2.5">
-            <Avatar initials={initials} className="border-2 border-blue-100" />
+            <Avatar initials={initials} avatarUrl={user?.avatarUrl} className="border-2 border-blue-100" />
             <ChevronDown size={14} color="#94a3b8" />
           </Pressable>
         </View>
@@ -55,7 +55,7 @@ export function MainHeader({
             <Plus size={14} color="#fff" strokeWidth={2.5} />
             <Text className="text-xs font-semibold text-white">Tạo mới</Text>
           </Pressable>
-          <Avatar initials={initials} onPress={() => navigate('/profile')} className="border-2 border-blue-100" />
+          <Avatar initials={initials} avatarUrl={user?.avatarUrl} onPress={() => navigate('/profile')} className="border-2 border-blue-100" />
         </View>
       ) : null}
       {variant === 'partners' ? (
@@ -70,7 +70,7 @@ export function MainHeader({
         <Pressable
           onPress={() => navigate('/profile')}
           className="flex-row items-center gap-2 rounded-full border border-slate-200/70 bg-slate-50 px-2 py-1">
-          <Avatar initials={initials} size="xs" />
+          <Avatar initials={initials} avatarUrl={user?.avatarUrl} size="xs" />
           <Text numberOfLines={1} className="max-w-[85px] text-xs font-medium text-slate-700">
             {displayName}
           </Text>

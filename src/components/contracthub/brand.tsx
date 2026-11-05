@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, Text, View } from 'react-native';
 import { FileText } from 'lucide-react-native';
 
 type LogoProps = {
@@ -31,6 +32,7 @@ export function Logo({ size = 'md', dark = false, compact = false, className = '
 
 type AvatarProps = {
   initials: string;
+  avatarUrl?: string | null;
   size?: 'xs' | 'sm' | 'md' | 'lg';
   className?: string;
   onPress?: () => void;
@@ -39,10 +41,11 @@ type AvatarProps = {
 const avatarBox = { xs: 'h-6 w-6', sm: 'h-8 w-8', md: 'h-9 w-9', lg: 'h-12 w-12' };
 const avatarText = { xs: 'text-[10px]', sm: 'text-xs', md: 'text-xs', lg: 'text-base' };
 
-export function Avatar({ initials, size = 'sm', className = '', onPress }: AvatarProps) {
+export function Avatar({ initials, avatarUrl, size = 'sm', className = '', onPress }: AvatarProps) {
+  const [failedUrl, setFailedUrl] = useState<string>();
   const body = (
     <View className={`items-center justify-center rounded-full bg-brand-700 ${avatarBox[size]} ${className}`}>
-      <Text className={`font-bold text-white ${avatarText[size]}`}>{initials}</Text>
+      {avatarUrl && failedUrl !== avatarUrl ? <Image key={avatarUrl} source={{ uri: avatarUrl }} accessibilityLabel="Ảnh đại diện" resizeMode="cover" onError={() => setFailedUrl(avatarUrl)} style={{ width: '100%', height: '100%', borderRadius: 999 }} /> : <Text className={`font-bold text-white ${avatarText[size]}`}>{initials}</Text>}
     </View>
   );
   if (!onPress) return body;

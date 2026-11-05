@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import {
+  Camera,
   ChevronDown,
   ChevronLeft,
   Eye,
@@ -20,16 +21,17 @@ import {
   User,
 } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
+import * as DocumentPicker from 'expo-document-picker';
 
 import { Avatar } from '@/components/contracthub/brand';
-import { Card, Field, PrimaryButton, Screen } from '@/components/contracthub/ui';
+import { Card, Field, PrimaryButton, Screen, SecondaryButton } from '@/components/contracthub/ui';
 import { formatDate } from '@/lib/formatters';
 import { changePassword, logout as logoutRequest } from '@/lib/auth/auth-api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { getAuthErrorMessage } from '@/lib/auth/auth-error-message';
 import { getInitials, getRoleLabel } from '@/lib/auth/user-display';
 import { goBack, replace } from '@/lib/navigate';
-import { updateCurrentUser } from '@/lib/profile/api';
+import { updateCurrentUser, uploadAvatar } from '@/lib/profile/api';
 import { prepareProfileUpdate, type ProfileFieldErrors } from '@/lib/profile/schema';
 import { changePasswordSchema, type ChangePasswordFormValues } from '@/lib/auth/schemas';
 
@@ -121,6 +123,10 @@ export default function ProfileScreen() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutConfirmation, setLogoutConfirmation] = useState(false);
   const logoutInProgress = useRef(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
+  const avatarInProgress = useRef(false);
+  const avatarRequest = useRef<AbortController | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
@@ -140,7 +146,7 @@ export default function ProfileScreen() {
     setPasswordError('');
   };
   const submitPassword = async () => {
-    if (!user || passwordInProgress.current || saveInProgress.current || logoutInProgress.current) return;
+    if (!user || avatarInProgress.current || passwordInProgress.current || saveInProgress.current || logoutInProgress.current) return;
     setPasswordErrors({}); setPasswordError('');
     const parsed = changePasswordSchema.safeParse(passwordValues);
     if (!parsed.success) {
@@ -173,6 +179,7 @@ export default function ProfileScreen() {
     return () => {
       mounted.current = false;
       saveRequest.current?.abort();
+      avatarRequest.current?.abort();
     };
   }, []);
   useEffect(() => {
@@ -183,7 +190,7 @@ export default function ProfileScreen() {
   }, [user?.id, user?.fullName, user?.phone]);
   const isDirty = !!user && (fullName !== user.fullName || phone !== (user.phone ?? ''));
   const saveProfile = async () => {
-    if (!user || saveInProgress.current || logoutInProgress.current || passwordInProgress.current) return;
+    if (!user || avatarInProgress.current || saveInProgress.current || logoutInProgress.current || passwordInProgress.current) return;
     setFieldErrors({}); setProfileError('');
     const prepared = prepareProfileUpdate(user, { fullName, phone });
     if (!prepared.success) { setFieldErrors(prepared.errors); return; }
@@ -211,6 +218,28 @@ export default function ProfileScreen() {
     }
   };
 
+  const changeAvatar = async () => {
+    if (!user || avatarInProgress.current || saveInProgress.current || passwordInProgress.current || logoutInProgress.current) return;
+    const userId = user.id;
+    const controller = new AbortController();
+    avatarRequest.current = controller;
+    avatarInProgress.current = true; setIsUploadingAvatar(true); setAvatarError('');
+    try {
+      const selection = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png', 'image/webp'], copyToCacheDirectory: true, multiple: false });
+      if (controller.signal.aborted || selection.canceled) return;
+      const updated = await uploadAvatar(selection.assets[0], controller.signal);
+      if (!mounted.current || controller.signal.aborted) return;
+      if (updated.id !== userId) throw new Error('Thông tin tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
+      updateUser(updated);
+      Toast.show({ type: 'success', text1: 'Đã cập nhật ảnh đại diện.' });
+    } catch (error) {
+      if (mounted.current && !controller.signal.aborted) setAvatarError(error instanceof Error && !(error as { status?: number }).status ? error.message : getAuthErrorMessage(error, 'Không thể tải ảnh đại diện. Vui lòng thử lại.'));
+    } finally {
+      avatarInProgress.current = false;
+      if (mounted.current) setIsUploadingAvatar(false);
+    }
+  };
+
   const displayName = user?.fullName ?? '';
   const email = user?.email ?? '';
   const phoneValue = user?.phone ?? 'Chưa cập nhật';
@@ -228,7 +257,7 @@ export default function ProfileScreen() {
     : '';
 
   const performLogout = async () => {
-    if (logoutInProgress.current || saveInProgress.current || passwordInProgress.current) return;
+    if (avatarInProgress.current || logoutInProgress.current || saveInProgress.current || passwordInProgress.current) return;
     logoutInProgress.current = true;
     setLogoutConfirmation(false);
     setIsLoggingOut(true);
@@ -252,7 +281,7 @@ export default function ProfileScreen() {
   };
 
   const confirmLogout = () => {
-    if (!logoutInProgress.current && !saveInProgress.current && !passwordInProgress.current) setLogoutConfirmation(true);
+    if (!avatarInProgress.current && !logoutInProgress.current && !saveInProgress.current && !passwordInProgress.current) setLogoutConfirmation(true);
   };
 
   return (
@@ -283,6 +312,7 @@ export default function ProfileScreen() {
           <View className="flex-row items-center gap-2">
             <Avatar
               initials={initials}
+              avatarUrl={user?.avatarUrl}
               className="border-2 border-blue-100"
             />
 
@@ -330,6 +360,7 @@ export default function ProfileScreen() {
           <View className="flex-1 flex-row items-center gap-3">
             <Avatar
               initials={initials}
+              avatarUrl={user?.avatarUrl}
               size="lg"
               className="border-4 border-blue-50"
             />
@@ -354,6 +385,12 @@ export default function ProfileScreen() {
               {roleLabel}
             </Text>
           </View>
+        </View>
+
+        <View className="gap-2">
+          <SecondaryButton icon={Camera} label={isUploadingAvatar ? 'Đang tải ảnh...' : 'Đổi ảnh đại diện'} disabled={!user || isUploadingAvatar || isSaving || isChangingPassword || isLoggingOut} onPress={() => void changeAvatar()} />
+          <Text className="text-xs text-slate-500">Ảnh JPEG, PNG hoặc WebP, nhỏ hơn 5 MiB.</Text>
+          {avatarError ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{avatarError}</Text> : null}
         </View>
 
         <View className="gap-2 pt-1">
@@ -401,7 +438,7 @@ export default function ProfileScreen() {
             onChangeText={value => { setFullName(value); setFieldErrors(previous => ({ ...previous, fullName: undefined })); setProfileError(''); }}
             maxLength={255}
             autoComplete="name"
-            readOnly={isSaving || isLoggingOut || isChangingPassword}
+            readOnly={isUploadingAvatar || isSaving || isLoggingOut || isChangingPassword}
           />
           {fieldErrors.fullName ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{fieldErrors.fullName}</Text> : null}
 
@@ -412,7 +449,7 @@ export default function ProfileScreen() {
             keyboardType="phone-pad"
             maxLength={30}
             autoComplete="tel"
-            readOnly={isSaving || isLoggingOut || isChangingPassword}
+            readOnly={isUploadingAvatar || isSaving || isLoggingOut || isChangingPassword}
             hint="Không bắt buộc với tài khoản chưa có số điện thoại."
           />
           {fieldErrors.phone ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{fieldErrors.phone}</Text> : null}
@@ -422,7 +459,7 @@ export default function ProfileScreen() {
             icon={Save}
             className="h-12"
             textClassName="text-sm"
-            disabled={!user || !isDirty || isSaving || isLoggingOut || isChangingPassword}
+            disabled={!user || !isDirty || isUploadingAvatar || isSaving || isLoggingOut || isChangingPassword}
             onPress={() => void saveProfile()}
           />
         </View>
@@ -467,7 +504,7 @@ export default function ProfileScreen() {
             value={passwordValues.currentPassword}
             onChangeText={value => editPassword('currentPassword', value)}
             autoComplete="current-password"
-            readOnly={isChangingPassword || isSaving || isLoggingOut}
+            readOnly={isUploadingAvatar || isChangingPassword || isSaving || isLoggingOut}
             error={passwordErrors.currentPassword}
           />
 
@@ -478,7 +515,7 @@ export default function ProfileScreen() {
             value={passwordValues.newPassword}
             onChangeText={value => editPassword('newPassword', value)}
             autoComplete="new-password"
-            readOnly={isChangingPassword || isSaving || isLoggingOut}
+            readOnly={isUploadingAvatar || isChangingPassword || isSaving || isLoggingOut}
             error={passwordErrors.newPassword}
           />
 
@@ -488,7 +525,7 @@ export default function ProfileScreen() {
             value={passwordValues.confirmNewPassword}
             onChangeText={value => editPassword('confirmNewPassword', value)}
             autoComplete="new-password"
-            readOnly={isChangingPassword || isSaving || isLoggingOut}
+            readOnly={isUploadingAvatar || isChangingPassword || isSaving || isLoggingOut}
             error={passwordErrors.confirmNewPassword}
           />
 
@@ -497,7 +534,7 @@ export default function ProfileScreen() {
             icon={KeyRound}
             className="h-12"
             textClassName="text-sm"
-            disabled={!user || isChangingPassword || isSaving || isLoggingOut}
+            disabled={!user || isUploadingAvatar || isChangingPassword || isSaving || isLoggingOut}
             onPress={() => void submitPassword()}
           />
         </View>
@@ -507,7 +544,7 @@ export default function ProfileScreen() {
       <View className="rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm">
         <Pressable
           onPress={confirmLogout}
-          disabled={isLoggingOut || isSaving || isChangingPassword}
+          disabled={isUploadingAvatar || isLoggingOut || isSaving || isChangingPassword}
           className={`h-12 flex-row items-center justify-center gap-2 rounded-xl active:opacity-70 ${isLoggingOut ? 'opacity-60' : ''
             }`}
         >

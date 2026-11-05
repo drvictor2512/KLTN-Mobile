@@ -6,6 +6,7 @@ export interface CurrentUser {
   id: string;
   email: string;
   phone: string | null;
+  avatarUrl: string | null;
   fullName: string;
   role: UserRole;
   createdAt: string;
