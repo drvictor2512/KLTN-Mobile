@@ -1,3 +1,5 @@
+import { AiChatButton } from '@/components/ai-chat/chat-button';
+import { getSigningDocumentChatRef } from '@/lib/ai-chat/signing-document-ref';
 import { DeclineSigningButton } from '@/components/contracts/lifecycle-action';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
@@ -121,6 +123,7 @@ export default function ToSignScreen() {
         }} /> : null}
         {signer.closureReason || signer.declineReason ? <Text className="text-xs text-slate-600">Lý do kết thúc: {signer.closureReason ?? signer.declineReason}</Text> : null}
         {signer.signedAt ? <Text className="text-[11px] text-slate-500">Đã ký lúc {new Date(signer.signedAt).toLocaleString('vi-VN')}</Text> : null}
+        <AiChatButton documentRef={getSigningDocumentChatRef(signer.document)} documentLabel={signer.document?.code ?? 'tài liệu được giao ký'} />
         {signer.canViewDocument && signer.document ? <SignedDocument signer={signer} /> : null}
         {signer.status === 'SIGNED' && signer.document ? <SecondaryButton label="Xác thực tài liệu" icon={ShieldCheck} onPress={() => navigate('/verify')} /> : null}
       </Card>)}

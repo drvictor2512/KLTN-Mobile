@@ -1,3 +1,4 @@
+import { AiChatButton } from '@/components/ai-chat/chat-button';
 ﻿import { useCallback } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -33,6 +34,7 @@ export default function VersionDetailScreen() {
       <Text selectable className="text-xs text-brand">{version.fileUrl}</Text>
       <SecondaryButton label="Mở tài liệu" icon={ExternalLink} onPress={() => void openDocument(version.fileUrl).catch(cause => Alert.alert('Không thể mở file', errorMessage(cause)))} />
     </Card>
+    <AiChatButton documentRef={{ contractId: contract.id, documentType: 'CONTRACT_VERSION', documentId: version.id }} documentLabel={'phiên bản ' + version.versionNumber + ' · ' + contract.code} />
     <ContractExtractionPanel key={'ai-' + version.id + '-' + version.fileHash} contract={contract} version={version} />
     {contract.signingVersionId === version.id ? <ContractVersionBlockchain key={version.id} contract={contract} version={version} /> : null}
     {contract.signingVersionId === version.id ? <PublicVerificationPanel key={'qr-' + version.id} type="CONTRACT_VERSION" documentId={version.id} documentLabel={'phiên bản ' + version.versionNumber} /> : null}

@@ -1,3 +1,4 @@
+import { AiChatButton } from '@/components/ai-chat/chat-button';
 import { ReminderPanel } from '@/components/notifications/reminder-panel';
 import { DocumentLifecyclePanel } from '@/components/contracts/document-lifecycle-panel';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -43,6 +44,7 @@ export default function AppendixDetailScreen() {
       <SecondaryButton label="Mở tài liệu phụ lục" onPress={() => void openFile()} />
       {canChange ? <><PrimaryButton label="Chỉnh sửa phụ lục" icon={Pencil} onPress={() => navigate('/contracts/' + id + '/appendices/' + appendix.id + '/edit')} /><SecondaryButton label="Xoá phụ lục" icon={Trash2} onPress={() => setDeleting(true)} /></> : <Text className="text-xs text-amber-700">{disabledReason}</Text>}
     </Card>
+    <AiChatButton documentRef={{ contractId: contract.id, documentType: 'APPENDIX', documentId: appendix.id }} documentLabel={'phụ lục ' + appendix.code} />
     <DocumentLifecyclePanel document={appendix} kind="appendix" />
     <AppendixSigners key={appendix.id} contract={contract} appendix={appendix} onStarted={resource.retry} />
     <ReminderPanel key={'reminders-' + appendix.id} kind="appendix" documentId={appendix.id} />
