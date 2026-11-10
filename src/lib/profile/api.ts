@@ -31,6 +31,11 @@ export async function uploadAvatar(file: DocumentPickerAsset, signal?: AbortSign
   return data;
 }
 
+export async function removeAvatar(signal?: AbortSignal): Promise<CurrentUser> {
+  const { data } = await apiClient.delete<CurrentUser>('/users/me/avatar', { signal });
+  return data;
+}
+
 export interface UpdateProfilePayload {
   fullName?: string;
   phone?: string;

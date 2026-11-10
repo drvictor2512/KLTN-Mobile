@@ -18,6 +18,7 @@ import {
   Phone,
   Save,
   ShieldCheck,
+  Trash2,
   User,
 } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
@@ -31,7 +32,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { getAuthErrorMessage } from '@/lib/auth/auth-error-message';
 import { getInitials, getRoleLabel } from '@/lib/auth/user-display';
 import { goBack, replace } from '@/lib/navigate';
-import { updateCurrentUser, uploadAvatar } from '@/lib/profile/api';
+import { updateCurrentUser, uploadAvatar, removeAvatar } from '@/lib/profile/api';
 import { prepareProfileUpdate, type ProfileFieldErrors } from '@/lib/profile/schema';
 import { changePasswordSchema, type ChangePasswordFormValues } from '@/lib/auth/schemas';
 
@@ -124,6 +125,8 @@ export default function ProfileScreen() {
   const [logoutConfirmation, setLogoutConfirmation] = useState(false);
   const logoutInProgress = useRef(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [isRemovingAvatar, setIsRemovingAvatar] = useState(false);
+  const [avatarRemovalConfirmation, setAvatarRemovalConfirmation] = useState(false);
   const [avatarError, setAvatarError] = useState('');
   const avatarInProgress = useRef(false);
   const avatarRequest = useRef<AbortController | null>(null);
@@ -240,6 +243,27 @@ export default function ProfileScreen() {
     }
   };
 
+  const deleteAvatar = async () => {
+    if (!user?.avatarUrl || avatarInProgress.current || saveInProgress.current || passwordInProgress.current || logoutInProgress.current) return;
+    const userId = user.id;
+    const controller = new AbortController();
+    avatarRequest.current = controller;
+    avatarInProgress.current = true;
+    setIsUploadingAvatar(true); setIsRemovingAvatar(true); setAvatarError(''); setAvatarRemovalConfirmation(false);
+    try {
+      const updated = await removeAvatar(controller.signal);
+      if (!mounted.current || controller.signal.aborted) return;
+      if (updated.id !== userId || updated.avatarUrl !== null) throw new Error('Thông tin ảnh đại diện vừa thay đổi. Vui lòng tải lại hồ sơ.');
+      updateUser(updated);
+      Toast.show({ type: 'success', text1: 'Đã xoá ảnh đại diện.' });
+    } catch (error) {
+      if (mounted.current && !controller.signal.aborted) setAvatarError(getAuthErrorMessage(error, 'Không thể xoá ảnh đại diện. Vui lòng thử lại.'));
+    } finally {
+      avatarInProgress.current = false;
+      if (mounted.current) { setIsUploadingAvatar(false); setIsRemovingAvatar(false); }
+    }
+  };
+
   const displayName = user?.fullName ?? '';
   const email = user?.email ?? '';
   const phoneValue = user?.phone ?? 'Chưa cập nhật';
@@ -342,6 +366,16 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+      <Modal visible={avatarRemovalConfirmation} transparent animationType="fade" onRequestClose={() => setAvatarRemovalConfirmation(false)}>
+        <View className="flex-1 items-center justify-center bg-black/40 px-6">
+          <View accessibilityViewIsModal className="w-full max-w-sm gap-4 rounded-2xl bg-white p-5">
+            <Text className="text-base font-bold text-slate-900">Xoá ảnh đại diện?</Text>
+            <Text className="text-sm text-slate-600">Ảnh đại diện sẽ được thay bằng chữ viết tắt tên của bạn.</Text>
+            <PrimaryButton label="Xoá ảnh đại diện" disabled={isUploadingAvatar || isSaving || isChangingPassword || isLoggingOut} onPress={() => void deleteAvatar()} />
+            <SecondaryButton label="Huỷ" onPress={() => setAvatarRemovalConfirmation(false)} />
+          </View>
+        </View>
+      </Modal>
       {/* Page title */}
       <View className="gap-1">
         <Text className="text-2xl font-bold tracking-tight text-slate-900">
@@ -388,7 +422,8 @@ export default function ProfileScreen() {
         </View>
 
         <View className="gap-2">
-          <SecondaryButton icon={Camera} label={isUploadingAvatar ? 'Đang tải ảnh...' : 'Đổi ảnh đại diện'} disabled={!user || isUploadingAvatar || isSaving || isChangingPassword || isLoggingOut} onPress={() => void changeAvatar()} />
+          <SecondaryButton icon={Camera} label={isUploadingAvatar && !isRemovingAvatar ? 'Đang tải ảnh...' : user?.avatarUrl ? 'Đổi ảnh đại diện' : 'Tải ảnh đại diện'} disabled={!user || isUploadingAvatar || isSaving || isChangingPassword || isLoggingOut} onPress={() => void changeAvatar()} />
+          {user?.avatarUrl ? <SecondaryButton icon={Trash2} label={isRemovingAvatar ? 'Đang xoá ảnh...' : 'Xoá ảnh đại diện'} disabled={isUploadingAvatar || isSaving || isChangingPassword || isLoggingOut} onPress={() => setAvatarRemovalConfirmation(true)} /> : null}
           <Text className="text-xs text-slate-500">Ảnh JPEG, PNG hoặc WebP, nhỏ hơn 5 MiB.</Text>
           {avatarError ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{avatarError}</Text> : null}
         </View>
