@@ -68,10 +68,12 @@ export default function PartnersScreen() {
               <Icon size={14} color="#64748b" /><Text className="flex-1 text-xs text-slate-600">{value}</Text>
             </View>)}
           </View>
-          <View className="flex-row items-center justify-between border-t border-slate-100 pt-2">
-            <SecondaryButton label="Xem" icon={Eye} onPress={() => navigate('/partners/' + partner.id)} className="rounded-lg px-3 py-1.5" />
-            <View className="flex-row items-center gap-1">
-              <Pressable accessibilityLabel={'Sửa ' + partner.name} onPress={() => navigate('/partners/' + partner.id + '/edit')} className="rounded-lg p-2 active:bg-slate-50"><Pencil size={16} color="#64748b" /></Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} className="border-t border-slate-100 pt-2">
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <SecondaryButton label="Xem" icon={Eye} onPress={() => navigate('/partners/' + partner.id)} className="rounded-lg px-3 py-1.5" />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: 4 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={'Sửa ' + partner.name} onPress={() => navigate('/partners/' + partner.id + '/edit')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }} className="rounded-lg active:bg-slate-50"><Pencil size={16} color="#64748b" /></Pressable>
               <DeletePartnerDialog partner={partner} compact />
             </View>
           </View>
