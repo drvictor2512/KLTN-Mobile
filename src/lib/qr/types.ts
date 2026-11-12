@@ -1,4 +1,5 @@
 import type { BlockchainVerificationMetadata } from '@/lib/blockchain/types';
+import type { PdfSignatureVerification } from '@/lib/digital-signature/types';
 import { z } from 'zod';
 const targetSchema = z.enum(['CONTRACT_VERSION', 'APPENDIX', 'FINAL_ARTIFACT']);
 export const issuedVerificationSchema = z.object({
@@ -15,6 +16,7 @@ export interface IssuedVerification {
   targetType: 'CONTRACT_VERSION' | 'APPENDIX' | 'FINAL_ARTIFACT'; verificationCode: string; verificationPath: string; issuedAt: string; revision: number;
 }
 export interface PublicVerification extends BlockchainVerificationMetadata {
+  pdfSignatures?: PdfSignatureVerification | null;
   verified: boolean; targetType: IssuedVerification['targetType'];
   contractCode: string; documentCode: string; title: string; versionNumber: number | null;
   fileHash: string; uploadedFileHash: string | null; merkleRoot: string; txHash: string;
@@ -22,5 +24,6 @@ export interface PublicVerification extends BlockchainVerificationMetadata {
   checks: {
     uploadedFileMatchesDocument: boolean | null; fileHashMatchesAnchor: boolean; merkleProofValid: boolean;
     transactionConfirmed: boolean; onChainRootMatches: boolean | null;
+    pdfSignaturesValid?: boolean | null;
   };
 }

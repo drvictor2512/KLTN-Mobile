@@ -63,7 +63,7 @@ export function RegisteredSignDialog({ signer, onClose, onSigned }: {
       <Card><SigningDocumentViewer signerId={signer.id} onReadyChange={setReady} /></Card>
       <Card className="gap-3">
         <Text className="text-xs font-semibold text-slate-800">Ảnh chữ ký</Text>
-        <Text className="text-xs text-slate-500">PNG hoặc JPEG, tối đa 5 MiB. Chữ ký được gắn với đúng tài liệu và lượt ký của bạn.</Text>
+        <Text className="text-xs text-slate-500">PNG hoặc JPEG, tối đa 5 MiB. Ảnh chữ ký dùng để hiển thị. Với tài liệu dùng chữ ký số, hệ thống tạo chữ ký PAdES bằng chứng thư CA nội bộ sau khi bạn xác nhận.</Text>
         <PrimaryButton label={choosing ? 'Đang chọn...' : signature?.name ?? 'Chọn ảnh chữ ký'} disabled={!ready || busy || choosing} onPress={() => void pick()} />
         {signature ? <><Image source={{ uri: signature.uri }} resizeMode="contain" style={{ height: 130, width: '100%' }} /><SecondaryButton label="Bỏ ảnh chữ ký" onPress={() => { if (!busy) setSignature(undefined); }} /></> : null}
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent, disabled: !ready || busy }} disabled={!ready || busy} onPress={() => setConsent(value => !value)} className="flex-row items-start gap-3">

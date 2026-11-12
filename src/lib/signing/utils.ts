@@ -41,6 +41,15 @@ export function prioritizeAssignments(items: SigningAssignment[]) {
 export function signingError(error: unknown) {
   const lifecycle = lifecycleErrorMessage(error); if (lifecycle) return lifecycle;
   const messages: Record<string, string> = {
+    TSA_UNAVAILABLE: 'Dịch vụ cấp dấu thời gian tạm thời không khả dụng. Chữ ký chưa được ghi nhận, vui lòng thử lại sau.',
+    SIGNING_CERTIFICATE_EXPIRED: 'Chứng thư ký đã hết hạn. Vui lòng liên hệ quản trị hệ thống.',
+    SIGNING_CREDENTIAL_NOT_FOUND: 'Chưa tìm thấy chứng thư ký. Vui lòng liên hệ quản trị hệ thống.',
+    SIGNING_CREDENTIAL_NOT_AUTHORIZED: 'Chứng thư không được cấp cho người ký này.',
+    SIGNING_AUTHORIZATION_INVALID: 'Phiên xác thực ký không hợp lệ. Vui lòng xác thực lại.',
+    SIGNING_KEYSTORE_SECRET_MISSING: 'Dịch vụ chữ ký số chưa sẵn sàng. Vui lòng thử lại sau.',
+    REMOTE_CA_NOT_IMPLEMENTED: 'Nhà cung cấp chữ ký số hiện chưa khả dụng.',
+    SIGNING_HASH_INVALID: 'Hash tài liệu ký không hợp lệ. Vui lòng tải lại tài liệu.',
+    SIGNING_ALGORITHM_UNSUPPORTED: 'Thuật toán chữ ký số chưa được hỗ trợ.',
     APPENDIX_NOT_FOUND: 'Không tìm thấy phụ lục hoặc bạn không có quyền truy cập.',
     APPENDIX_NOT_EDITABLE: 'Danh sách người ký chỉ có thể thay đổi khi phụ lục còn là bản nháp.',
     CONTRACT_APPENDICES_NOT_EDITABLE: 'Không thể thay đổi người ký phụ lục khi hợp đồng đang ký, đã huỷ hoặc đã lưu trữ.',

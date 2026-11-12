@@ -1,3 +1,5 @@
+import { PdfSignatureResults } from '@/components/digital-signature/pdf-signature-results';
+import { RootCertificateHelp } from '@/components/digital-signature/root-certificate-help';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -144,18 +146,23 @@ function AnchorResult({ result }: { result: DocumentAnchor }) {
     {result.errorMessage ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{result.failureCode ? result.failureCode + ': ' : ''}{result.errorMessage}</Text> : null}
   </Card>;
 }
-function Check({ label, value }: { label: string; value: boolean | null }) {
-  return <View className="flex-row items-start justify-between gap-3"><Text className="flex-1 text-xs text-slate-600">{label}</Text><Text className={`text-xs font-semibold ${value === true ? 'text-emerald-700' : value === false ? 'text-rose-600' : 'text-slate-500'}`}>{value === true ? 'Đạt' : value === false ? 'Không đạt' : 'Chưa đối chiếu'}</Text></View>;
+function Check({ label, value, nullLabel = 'Chưa đối chiếu' }: { label: string; value: boolean | null; nullLabel?: string }) {
+  return <View className="flex-row items-start justify-between gap-3"><Text className="flex-1 text-xs text-slate-600">{label}</Text><Text className={`text-xs font-semibold ${value === true ? 'text-emerald-700' : value === false ? 'text-rose-600' : 'text-slate-500'}`}>{value === true ? 'Đạt' : value === false ? 'Không đạt' : nullLabel}</Text></View>;
 }
 export function VerificationResult({ result }: { result: import('@/lib/blockchain/utils').Verification }) {
   const uploaded = result.uploadedFileHash !== null;
   const finalArtifact = 'finalArtifactId' in result || ('targetType' in result && result.targetType === 'FINAL_ARTIFACT');
   const documentLabel = finalArtifact ? 'PDF ký cuối' : 'tài liệu gốc';
+  const signatureCheck = 'pdfSignaturesValid' in result.checks ? result.checks.pdfSignaturesValid : undefined;
+  const report = 'pdfSignatures' in result ? result.pdfSignatures : null;
   return <Card className="gap-3"><Text className="text-sm font-bold text-slate-900">{uploaded ? 'Kết quả đối chiếu file và blockchain' : 'Kết quả xác minh bản ghi gốc'}</Text><Text className={`text-xs font-semibold ${result.verified ? 'text-emerald-700' : 'text-rose-600'}`}>{verificationLabel(result)}</Text>
     <Text className={result.blockchainStatus === 'VERIFIED' ? 'text-xs text-emerald-700' : 'text-xs text-amber-700'}>{blockchainStatusLabel(result.blockchainStatus)}</Text>
     <Value label="Chain ID của bản ghi" value={result.chainId} /><Value label="Chain ID đang cấu hình" value={result.configuredChainId} /><Value label="Contract registry" value={result.contractAddress} />
     <Text className="text-xs font-semibold text-slate-800">File bạn tải lên</Text><Text className="text-xs text-slate-500">{uploaded ? 'Các mục này đánh giá file vừa chọn.' : 'Chưa có file nào được tải lên. Kết quả bản ghi gốc chưa xác nhận bản tài liệu bạn đang giữ.'}</Text>
     <Check label={"File tải lên khớp " + documentLabel} value={uploadedFileMatches(result)} />{uploaded ? <Check label="File tải lên khớp Merkle proof" value={result.checks.merkleProofValid} /> : null}
+    {uploaded && signatureCheck !== undefined ? <Check label="Mọi chữ ký số hợp lệ, không sửa sau chữ ký cuối" value={signatureCheck} nullLabel="Không có chữ ký số" /> : null}
+    {uploaded && report ? <PdfSignatureResults report={report} /> : null}
+    {uploaded && finalArtifact ? <RootCertificateHelp /> : null}
     <Text className="text-xs font-semibold text-slate-800">Bản ghi gốc và blockchain</Text><Text className="text-xs text-slate-500">Các mục Đạt ở đây xác nhận hash đã lưu và giao dịch; chúng không có nghĩa file tải lên đã khớp.</Text>
     <Check label={"Hash " + documentLabel + " khớp anchor"} value={result.checks.fileHashMatchesAnchor} />{!uploaded ? <Check label="Merkle proof của bản ghi gốc hợp lệ" value={result.checks.merkleProofValid} /> : null}<Check label="Giao dịch đã xác nhận" value={result.checks.transactionConfirmed} /><Check label="Merkle root trên chain khớp" value={result.checks.onChainRootMatches} />
     <Value label={"SHA-256 " + documentLabel + " đã lưu"} value={result.fileHash} />{uploaded ? <Value label="SHA-256 file tải lên" value={result.uploadedFileHash} /> : null}<Value label="Merkle root" value={result.merkleRoot} /><Value label="Transaction hash" value={result.txHash} /><Value label="Batch trên chain" value={result.chainBatchId} /><Value label="Thời điểm trên chain" value={chainTimestamp(result.chainTimestamp)} /><Value label="Địa chỉ thực thi" value={result.executor} />

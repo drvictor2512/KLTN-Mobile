@@ -1,3 +1,5 @@
+import { RootCertificateHelp } from '@/components/digital-signature/root-certificate-help';
+import { PADES_FORMAT_VERSION } from '@/lib/final-artifacts/types';
 import { GuestDocumentDelivery } from './guest-document-delivery';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -75,9 +77,10 @@ export function FinalArtifactCard({ targetType, documentId, documentLabel, final
     try { await openDocument(resource.artifact.fileUrl); } catch (cause) { if (controller && !controller.signal.aborted) setError(blockchainError(cause)); }
   };
   const artifact = resource.artifact;
+  const isPades = artifact?.formatVersion === PADES_FORMAT_VERSION;
   return <Card className="gap-3">
-    <Text className="text-sm font-bold text-slate-900">Gói PDF bằng chứng ký</Text>
-    <Text className="text-xs text-slate-500">Tài liệu nguồn cùng hồ sơ bằng chứng ký của {documentLabel}. PDF chứa các trang bằng chứng riêng và đính kèm file nguồn nguyên byte để đối chiếu hash.</Text>
+    <Text className="text-sm font-bold text-slate-900">{isPades ? 'PDF đã ký số' : 'Gói PDF bằng chứng ký'}</Text>
+    <Text className="text-xs text-slate-500">{isPades ? 'PDF của ' + documentLabel + ' mang chữ ký số PAdES của từng người ký. Mỗi chữ ký được nối tiếp để bảo toàn các chữ ký trước, kèm dấu thời gian khi có. Chứng thư do CA nội bộ cấp, không phải tổ chức chứng thực được cấp phép. File nguồn nguyên byte được đính kèm để đối chiếu hash.' : 'Tài liệu nguồn cùng hồ sơ bằng chứng ký của ' + documentLabel + '. PDF bằng chứng kiểu cũ chứa ảnh chữ ký và các trang bằng chứng riêng, không có chữ ký số PAdES; file nguồn nguyên byte được đính kèm để đối chiếu hash.'}</Text>
     {resource.loading ? <ActivityIndicator color="#0052cc" /> : null}
     {resource.error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{resource.error}</Text> : null}
     {error ? <Text accessibilityRole="alert" className="text-xs text-rose-600">{error}</Text> : null}
@@ -85,8 +88,9 @@ export function FinalArtifactCard({ targetType, documentId, documentLabel, final
     {artifact ? <>
       <Text className="text-xs font-semibold text-emerald-700">Đã hoàn tất · {new Date(artifact.generatedAt).toLocaleString('vi-VN')} · {artifact.evidence.length} người ký</Text>
       <Hash label="SHA-256 tài liệu nguồn" value={artifact.sourceFileHash} /><Hash label="SHA-256 PDF cuối" value={artifact.fileHash} /><Hash label="SHA-256 bằng chứng" value={artifact.evidenceHash} />
-      <Text className="text-xs font-semibold text-slate-800">Bằng chứng người ký</Text>
-      {artifact.evidence.map(evidence => <View key={evidence.id} className="gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3"><Text className="text-xs font-semibold text-slate-800">{evidence.fullName}</Text><Text className="text-[11px] text-slate-500">{evidence.email}{evidence.signerRole ? ' · ' + evidence.signerRole : ''}</Text><Text className="text-[11px] text-slate-500">{evidence.authorizationMethod === 'GUEST_OTP' ? 'Khách xác thực OTP' : 'Tài khoản đăng nhập'} · {new Date(evidence.signedAt).toLocaleString('vi-VN')}</Text></View>)}
+      <Text className="text-xs font-semibold text-slate-800">{isPades ? 'Người ký và chứng thư số' : 'Bằng chứng người ký'}</Text>
+      {artifact.evidence.map(evidence => <View key={evidence.id} className="gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3"><Text className="text-xs font-semibold text-slate-800">{evidence.fullName}</Text><Text className="text-[11px] text-slate-500">{evidence.email}{evidence.signerRole ? ' · ' + evidence.signerRole : ''}</Text><Text className="text-[11px] text-slate-500">{evidence.authorizationMethod === 'GUEST_OTP' ? 'Khách xác thực OTP' : 'Tài khoản đăng nhập'} · {new Date(evidence.signedAt).toLocaleString('vi-VN')}</Text>{evidence.certificateSerial ? <Text selectable className="text-[11px] text-slate-600">Chứng thư: {evidence.certificateSerial}{evidence.padesLevel ? ' · PAdES ' + evidence.padesLevel : ''}</Text> : null}{evidence.timestampAt ? <Text className="text-[11px] text-slate-600">Dấu thời gian: {new Date(evidence.timestampAt).toLocaleString('vi-VN')}</Text> : null}</View>)}
+      {isPades ? <RootCertificateHelp /> : null}
       <SecondaryButton label="Xem hoặc tải PDF cuối" icon={Download} onPress={() => void open()} />
       <PrimaryButton label={busy === 'verify' ? 'Đang xác thực...' : 'Xác thực PDF cuối trên blockchain'} icon={ShieldCheck} disabled={Boolean(busy)} onPress={() => void verify()} />
       <Text className="text-xs text-slate-500">Đối chiếu bản PDF ký cuối bạn đang giữ, tối đa 50 MiB. Hãy chọn PDF cuối có bằng chứng ký, thay vì tài liệu nguồn.</Text>
