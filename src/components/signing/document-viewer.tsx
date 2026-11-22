@@ -9,19 +9,22 @@ import { SecondaryButton } from '@/components/contracthub/ui';
 
 export interface SigningDocumentViewerProps {
   signerId: string; guestSigningToken?: string; onReadyChange: (ready: boolean) => void;
+  onDocumentError?: (error: unknown) => void;
+  canRetryDocument?: (error: unknown) => boolean;
 }
-export function SigningDocumentViewer({ signerId, guestSigningToken, onReadyChange }: SigningDocumentViewerProps) {
+export function SigningDocumentViewer({ signerId, guestSigningToken, onReadyChange, onDocumentError, canRetryDocument }: SigningDocumentViewerProps) {
   const [source, setSource] = useState<{ uri: string; mimeType: string }>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [opening, setOpening] = useState(false);
+  const [retryable, setRetryable] = useState(true);
   const activeLoad = useRef<AbortController | null>(null);
   const sharing = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
     activeLoad.current = controller;
     let cached: File | undefined;
-    onReadyChange(false); setSource(undefined); setError('');
+    onReadyChange(false); setSource(undefined); setError(''); setRetryable(true);
     const load = guestSigningToken ? loadGuestSigningDocument(signerId, guestSigningToken, controller.signal) : loadRegisteredSigningDocument(signerId, controller.signal);
     void load.then(document => {
       if (controller.signal.aborted) return;
@@ -30,12 +33,12 @@ export function SigningDocumentViewer({ signerId, guestSigningToken, onReadyChan
       cached = new File(Paths.cache, 'signing-' + signerId + '-' + Date.now() + '.' + extension);
       cached.create(); cached.write(new Uint8Array(document.bytes));
       setSource({ uri: cached.uri, mimeType: document.mimeType });
-    }).catch(cause => { if (!controller.signal.aborted) setError(guestSigningError(cause)); });
+    }).catch(cause => { if (!controller.signal.aborted) { setError(guestSigningError(cause)); setRetryable(canRetryDocument?.(cause) ?? true); onDocumentError?.(cause); } });
     return () => {
       controller.abort(); onReadyChange(false);
       try { if (cached?.exists) cached.delete(); } catch { /* Cache cleanup can be retried by the OS. */ }
     };
-  }, [signerId, guestSigningToken, attempt, onReadyChange]);
+  }, [signerId, guestSigningToken, attempt, onReadyChange, onDocumentError, canRetryDocument]);
   const openPdf = async () => {
     const controller = activeLoad.current;
     if (!source || sharing.current || !controller || controller.signal.aborted) return;
@@ -57,7 +60,7 @@ export function SigningDocumentViewer({ signerId, guestSigningToken, onReadyChan
       <Text className="text-xs text-slate-600">Mở và đọc bản PDF đã được tải cho đúng lượt ký này trước khi xác nhận.</Text>
       <SecondaryButton label={opening ? 'Đang mở...' : 'Mở tài liệu PDF'} onPress={() => void openPdf()} />
     </> : null}
-    {error ? <><Text className="text-xs text-rose-600">{error}</Text><SecondaryButton label="Tải lại tài liệu" onPress={() => setAttempt(value => value + 1)} /></> : null}
+    {error ? <><Text className="text-xs text-rose-600">{error}</Text>{retryable ? <SecondaryButton label="Tải lại tài liệu" onPress={() => setAttempt(value => value + 1)} /> : null}</> : null}
   </View>;
 }
 

@@ -41,6 +41,13 @@ export function prioritizeAssignments(items: SigningAssignment[]) {
 export function signingError(error: unknown) {
   const lifecycle = lifecycleErrorMessage(error); if (lifecycle) return lifecycle;
   const messages: Record<string, string> = {
+    CA_DEMO_NOT_INITIALIZED: 'Dịch vụ chữ ký số chưa nạp CA nội bộ. Vui lòng liên hệ quản trị hệ thống.',
+    DOCUMENT_HASH_MISMATCH: 'File lưu trữ không còn khớp SHA-256 đã chốt. Đừng ký tài liệu này; hãy báo chủ hợp đồng kiểm tra.',
+    SIGNATURE_FILE_TYPE_UNSUPPORTED: 'Ảnh chữ ký phải là PNG hoặc JPEG hợp lệ, không chỉ đổi đuôi file.',
+    SIGNING_DOCUMENT_NOT_ACKNOWLEDGED: 'Bạn cần mở và đọc đúng tài liệu đã chốt trước khi ký.',
+    SIGNING_DOCUMENT_UNAVAILABLE: 'Tài liệu được chốt để ký hiện không khả dụng. Vui lòng liên hệ chủ hợp đồng.',
+    SIGNING_DOCUMENT_FILE_UNAVAILABLE: 'File của tài liệu được chốt hiện không khả dụng. Vui lòng liên hệ chủ hợp đồng.',
+    SIGNING_DOCUMENT_HASH_UNAVAILABLE: 'Không xác định được SHA-256 tài liệu được chốt. Vui lòng liên hệ chủ hợp đồng.',
     TSA_UNAVAILABLE: 'Dịch vụ cấp dấu thời gian tạm thời không khả dụng. Chữ ký chưa được ghi nhận, vui lòng thử lại sau.',
     SIGNING_CERTIFICATE_EXPIRED: 'Chứng thư ký đã hết hạn. Vui lòng liên hệ quản trị hệ thống.',
     SIGNING_CREDENTIAL_NOT_FOUND: 'Chưa tìm thấy chứng thư ký. Vui lòng liên hệ quản trị hệ thống.',

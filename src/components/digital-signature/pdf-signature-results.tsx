@@ -8,22 +8,27 @@ function Time({ label, value }: { label: string; value: string | null }) {
   return value ? <Text className="text-xs text-slate-600">{label}: {new Date(value).toLocaleString('vi-VN')}</Text> : null;
 }
 export function PdfSignatureResults({ report }: { report: PdfSignatureVerification }) {
-  const valid = report.parsable && report.signatureCount > 0 && report.allSignaturesValid && !report.modifiedAfterLastSignature;
+  const missingRoot = report.trustAnchorAvailable === false;
+  const intact = report.parsable && !report.modifiedAfterLastSignature && report.signatures.every(signature => signature.integrityValid);
+  const unconfirmed = missingRoot && intact;
+  const valid = !missingRoot && report.parsable && report.signatureCount > 0 && report.allSignaturesValid && !report.modifiedAfterLastSignature;
   return <View className="gap-3">
     <Text className="text-sm font-bold text-slate-900">Chữ ký số trong PDF</Text>
     <Text className="text-xs text-slate-500">Kiểm tra trực tiếp chữ ký số và chứng thư do CA nội bộ cấp trong file bạn tải lên.</Text>
-    {report.parsable && report.signatureCount > 0 ? <Text className={`text-xs font-semibold ${valid ? 'text-emerald-700' : 'text-rose-600'}`}>{report.signatureCount} chữ ký · {valid ? 'Hợp lệ' : 'Có vấn đề'}</Text> : null}
+    {report.parsable && report.signatureCount > 0 ? <Text className={`text-xs font-semibold ${valid ? 'text-emerald-700' : unconfirmed ? 'text-amber-700' : 'text-rose-600'}`}>{report.signatureCount} chữ ký · {valid ? 'Hợp lệ' : unconfirmed ? 'Chưa xác nhận chứng thư' : 'Có vấn đề'}</Text> : null}
+    {missingRoot ? <View accessibilityRole="alert" className="gap-1 rounded-xl border border-amber-200 bg-amber-50 p-3"><Text className="text-xs font-bold text-amber-800">Máy chủ chưa nạp chứng thư gốc CA nội bộ</Text><Text className="text-xs leading-5 text-amber-800">Chưa thể xác nhận chứng thư người ký do cấu hình máy chủ. Đây không phải kết luận file bị sửa. Tính toàn vẹn nội dung và dấu thời gian vẫn được kiểm tra riêng bên dưới. Vui lòng liên hệ quản trị hệ thống.</Text></View> : null}
     {!report.parsable ? <Text accessibilityRole="alert" className="text-xs text-rose-600">Không đọc được cấu trúc PDF. File có thể bị hỏng hoặc đã chỉnh sửa.</Text> : report.signatureCount === 0 ? <Text className="text-xs leading-5 text-slate-500">File không chứa chữ ký số. PDF bằng chứng kiểu cũ chỉ có ảnh chữ ký và trang bằng chứng; hệ thống vẫn đối chiếu hash và blockchain.</Text> : null}
     {report.modifiedAfterLastSignature && report.signatureCount > 0 ? <Text accessibilityRole="alert" className="text-xs leading-5 text-rose-600">Có dữ liệu được ghi thêm sau chữ ký cuối. Các phần đã ký có thể còn nguyên, nhưng file không còn là bản hoàn chỉnh tại thời điểm ký cuối.</Text> : null}
     {report.signatures.map((signature, index) => {
       const name = signature.signerName ?? /CN=([^,]+)/.exec(signature.certificateSubject ?? '')?.[1] ?? 'Không rõ người ký';
-      const signatureValid = signature.integrityValid && signature.chainTrusted;
+      const signatureValid = !missingRoot && signature.integrityValid && signature.chainTrusted;
+      const signatureUnconfirmed = missingRoot && signature.integrityValid;
       return <View key={(signature.fieldName ?? 'signature') + index} className="gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
         <Text className="text-xs font-bold text-slate-800">Chữ ký {index + 1}: {name}</Text>
-        <Text className={`text-xs font-semibold ${signatureValid ? 'text-emerald-700' : 'text-rose-600'}`}>{signatureValid ? 'Hợp lệ' : 'Không hợp lệ'}</Text>
+        <Text className={`text-xs font-semibold ${signatureValid ? 'text-emerald-700' : signatureUnconfirmed ? 'text-amber-700' : 'text-rose-600'}`}>{signatureValid ? 'Hợp lệ' : signatureUnconfirmed ? 'Nội dung nguyên vẹn, chưa xác nhận chứng thư' : 'Không hợp lệ'}</Text>
         {signature.certificateSubject ? <Text selectable className="text-xs text-slate-600">{signature.certificateSubject}</Text> : null}
         <Fact label="Nội dung đã ký còn nguyên vẹn" value={signature.integrityValid} />
-        <Fact label="Chuỗi chứng thư CA nội bộ được tin cậy" value={signature.integrityValid ? signature.chainTrusted : null} />
+        <Fact label={missingRoot ? 'Chưa thể xác nhận chuỗi chứng thư (thiếu CA gốc)' : 'Chuỗi chứng thư CA nội bộ được tin cậy'} value={signature.integrityValid && !missingRoot ? signature.chainTrusted : null} />
         <Fact label={signature.timestampValid === null ? 'Không có dấu thời gian' : 'Dấu thời gian RFC 3161 hợp lệ'} value={signature.timestampValid} />
         <Time label="Thời điểm theo dấu thời gian" value={signature.timestampTime} />
         <Time label="Thời điểm ghi trong chữ ký" value={signature.claimedSigningTime} />

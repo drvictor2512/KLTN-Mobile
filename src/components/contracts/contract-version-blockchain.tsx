@@ -160,7 +160,7 @@ export function VerificationResult({ result }: { result: import('@/lib/blockchai
     <Value label="Chain ID của bản ghi" value={result.chainId} /><Value label="Chain ID đang cấu hình" value={result.configuredChainId} /><Value label="Contract registry" value={result.contractAddress} />
     <Text className="text-xs font-semibold text-slate-800">File bạn tải lên</Text><Text className="text-xs text-slate-500">{uploaded ? 'Các mục này đánh giá file vừa chọn.' : 'Chưa có file nào được tải lên. Kết quả bản ghi gốc chưa xác nhận bản tài liệu bạn đang giữ.'}</Text>
     <Check label={"File tải lên khớp " + documentLabel} value={uploadedFileMatches(result)} />{uploaded ? <Check label="File tải lên khớp Merkle proof" value={result.checks.merkleProofValid} /> : null}
-    {uploaded && signatureCheck !== undefined ? <Check label="Mọi chữ ký số hợp lệ, không sửa sau chữ ký cuối" value={signatureCheck} nullLabel="Không có chữ ký số" /> : null}
+    {uploaded && signatureCheck !== undefined ? <Check label="Mọi chữ ký số hợp lệ, không sửa sau chữ ký cuối" value={signatureCheck} nullLabel={report?.trustAnchorAvailable === false && report.signatureCount > 0 ? 'Chưa xác nhận chứng thư' : 'Không có chữ ký số'} /> : null}
     {uploaded && report ? <PdfSignatureResults report={report} /> : null}
     {uploaded && finalArtifact ? <RootCertificateHelp /> : null}
     <Text className="text-xs font-semibold text-slate-800">Bản ghi gốc và blockchain</Text><Text className="text-xs text-slate-500">Các mục Đạt ở đây xác nhận hash đã lưu và giao dịch; chúng không có nghĩa file tải lên đã khớp.</Text>

@@ -12,6 +12,7 @@ export interface PdfSignatureCheck {
   error: string | null;
 }
 export interface PdfSignatureVerification {
+  trustAnchorAvailable?: boolean;
   parsable: boolean;
   signatureCount: number;
   allSignaturesValid: boolean;

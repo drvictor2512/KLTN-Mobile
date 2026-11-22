@@ -82,6 +82,7 @@ export function chainTimestamp(value: string | null) {
 }
 export function verificationLabel(result: Verification) {
   if (result.uploadedFileHash === null) return result.verified ? 'Bản ghi gốc đã xác minh' : 'Bản ghi gốc chưa đạt xác minh';
+  if (uploadedFileMatches(result) !== false && 'pdfSignatures' in result && result.pdfSignatures?.trustAnchorAvailable === false && 'pdfSignaturesValid' in result.checks && result.checks.pdfSignaturesValid === null && result.pdfSignatures.signatureCount > 0) return result.verified ? 'File và blockchain khớp; chưa xác nhận chứng thư người ký' : 'Chưa đủ bằng chứng xác minh blockchain và chứng thư người ký';
   if (uploadedFileMatches(result) === true && 'pdfSignaturesValid' in result.checks && result.checks.pdfSignaturesValid === false) return 'File khớp bản đã lưu, nhưng chữ ký số trong PDF không đạt';
   if (result.verified) return 'File tải lên đã được xác minh';
   if (uploadedFileMatches(result) === false) return 'File tải lên không khớp tài liệu gốc';
